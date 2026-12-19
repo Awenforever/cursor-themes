@@ -21,6 +21,16 @@
       "sha256": "b2992ca0b2117f7f08bdcb7d74c5d598c199c60862e798b4e1543590094816cb",
       "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/jade-bunny-cursor-windows-v8.7.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/jade-bunny/previews/theme-preview.png"
+    },
+    {
+      "id": "evil-bunny-realistic",
+      "name": "邪恶兔小兔（写实）",
+      "version": "1.0",
+      "summary": "写实兔兔 + 真实萝卜 —— 与贴纸版同构的 17 个梗（拔剑 / 骑火箭 / 举重 / 风车 / 滑梯 …）· 写实摄影质感",
+      "size": 11578995,
+      "sha256": "cc07699aff4ae2f8600d9c390fd691cc2fbadce94cfccee08aaa44dd15436235",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.0.zip",
+      "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-realistic/previews/theme-preview.png"
     }
   ]
 }
