@@ -32,8 +32,8 @@ Windows 10/11 鼠标光标主题的公开主题库。每套主题 = 17 个光标
       "summary": "…",
       "size": 18096177,
       "sha256": "d0f23a82…",
-      "zip": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/evil-bunny-sticker/dist/evil-bunny-sticker-windows-v1.0.zip",
-      "preview": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/evil-bunny-sticker/previews/theme-preview.png"
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-sticker-windows-v1.0.zip",
+      "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-sticker/previews/theme-preview.png"
     }
   ]
 }
