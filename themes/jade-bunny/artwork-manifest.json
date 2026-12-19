@@ -1,0 +1,269 @@
+{
+  "theme": {
+    "name": "国风玉兔 鼠标主题",
+    "identifier": "theme.jade-bunny-cursor",
+    "author": "Awenforever",
+    "version": 1,
+    "preview_style": "chibi-anime",
+    "preview_title": "国风玉兔",
+    "preview_subtitle": "从鼠标的世界里探出头来 · 17 个状态全覆盖",
+    "platform": "windows"
+  },
+  "cursors": {
+    "arrow": {
+      "path": "states/arrow.png",
+      "representations": [
+        "states/arrow.png",
+        "states/arrow@2x.png",
+        "states/arrow@5x.png",
+        "states/arrow@10x.png"
+      ],
+      "preview_source": "states/arrow_src.png",
+      "hotspot": [
+        5,
+        6
+      ],
+      "label": "正常选择"
+    },
+    "help": {
+      "path": "states/help.png",
+      "representations": [
+        "states/help.png",
+        "states/help@2x.png",
+        "states/help@5x.png",
+        "states/help@10x.png"
+      ],
+      "preview_source": "states/help_src.png",
+      "hotspot": [
+        3,
+        10
+      ],
+      "label": "帮助选择"
+    },
+    "appstarting": {
+      "path": "states/appstarting.png",
+      "representations": [
+        "states/appstarting.png",
+        "states/appstarting@2x.png",
+        "states/appstarting@5x.png",
+        "states/appstarting@10x.png"
+      ],
+      "preview_source": "states/appstarting_src.png",
+      "hotspot": [
+        3,
+        12
+      ],
+      "label": "后台运行"
+    },
+    "wait": {
+      "path": "states/wait.png",
+      "representations": [
+        "states/wait.png",
+        "states/wait@2x.png",
+        "states/wait@5x.png",
+        "states/wait@10x.png"
+      ],
+      "preview_source": "states/wait_src.png",
+      "hotspot": [
+        16,
+        19
+      ],
+      "label": "忙碌状态"
+    },
+    "crosshair": {
+      "path": "states/crosshair.png",
+      "representations": [
+        "states/crosshair.png",
+        "states/crosshair@2x.png",
+        "states/crosshair@5x.png",
+        "states/crosshair@10x.png"
+      ],
+      "preview_source": "states/crosshair_src.png",
+      "hotspot": [
+        16,
+        17
+      ],
+      "label": "精确选择"
+    },
+    "ibeam": {
+      "path": "states/ibeam.png",
+      "representations": [
+        "states/ibeam.png",
+        "states/ibeam@2x.png",
+        "states/ibeam@5x.png",
+        "states/ibeam@10x.png"
+      ],
+      "preview_source": "states/ibeam_src.png",
+      "hotspot": [
+        13,
+        16
+      ],
+      "label": "文本选择"
+    },
+    "nwpen": {
+      "path": "states/nwpen.png",
+      "representations": [
+        "states/nwpen.png",
+        "states/nwpen@2x.png",
+        "states/nwpen@5x.png",
+        "states/nwpen@10x.png"
+      ],
+      "preview_source": "states/nwpen_src.png",
+      "hotspot": [
+        6,
+        26
+      ],
+      "label": "手写"
+    },
+    "no": {
+      "path": "states/no.png",
+      "representations": [
+        "states/no.png",
+        "states/no@2x.png",
+        "states/no@5x.png",
+        "states/no@10x.png"
+      ],
+      "preview_source": "states/no_src.png",
+      "hotspot": [
+        16,
+        16
+      ],
+      "label": "不可用"
+    },
+    "sizens": {
+      "path": "states/sizens.png",
+      "representations": [
+        "states/sizens.png",
+        "states/sizens@2x.png",
+        "states/sizens@5x.png",
+        "states/sizens@10x.png"
+      ],
+      "preview_source": "states/sizens_src.png",
+      "hotspot": [
+        20,
+        16
+      ],
+      "label": "垂直调整"
+    },
+    "sizewe": {
+      "path": "states/sizewe.png",
+      "representations": [
+        "states/sizewe.png",
+        "states/sizewe@2x.png",
+        "states/sizewe@5x.png",
+        "states/sizewe@10x.png"
+      ],
+      "preview_source": "states/sizewe_src.png",
+      "hotspot": [
+        16,
+        21
+      ],
+      "label": "水平调整"
+    },
+    "sizenwse": {
+      "path": "states/sizenwse.png",
+      "representations": [
+        "states/sizenwse.png",
+        "states/sizenwse@2x.png",
+        "states/sizenwse@5x.png",
+        "states/sizenwse@10x.png"
+      ],
+      "preview_source": "states/sizenwse_src.png",
+      "hotspot": [
+        15,
+        16
+      ],
+      "label": "对角调整一"
+    },
+    "sizenesw": {
+      "path": "states/sizenesw.png",
+      "representations": [
+        "states/sizenesw.png",
+        "states/sizenesw@2x.png",
+        "states/sizenesw@5x.png",
+        "states/sizenesw@10x.png"
+      ],
+      "preview_source": "states/sizenesw_src.png",
+      "hotspot": [
+        14,
+        16
+      ],
+      "label": "对角调整二"
+    },
+    "sizeall": {
+      "path": "states/sizeall.png",
+      "representations": [
+        "states/sizeall.png",
+        "states/sizeall@2x.png",
+        "states/sizeall@5x.png",
+        "states/sizeall@10x.png"
+      ],
+      "preview_source": "states/sizeall_src.png",
+      "hotspot": [
+        17,
+        17
+      ],
+      "label": "移动"
+    },
+    "hand": {
+      "path": "states/hand.png",
+      "representations": [
+        "states/hand.png",
+        "states/hand@2x.png",
+        "states/hand@5x.png",
+        "states/hand@10x.png"
+      ],
+      "preview_source": "states/hand_src.png",
+      "hotspot": [
+        12,
+        7
+      ],
+      "label": "链接选择"
+    },
+    "uparrow": {
+      "path": "states/uparrow.png",
+      "representations": [
+        "states/uparrow.png",
+        "states/uparrow@2x.png",
+        "states/uparrow@5x.png",
+        "states/uparrow@10x.png"
+      ],
+      "preview_source": "states/uparrow_src.png",
+      "hotspot": [
+        20,
+        2
+      ],
+      "label": "候选选择"
+    },
+    "pin": {
+      "path": "states/pin.png",
+      "representations": [
+        "states/pin.png",
+        "states/pin@2x.png",
+        "states/pin@5x.png",
+        "states/pin@10x.png"
+      ],
+      "preview_source": "states/pin_src.png",
+      "hotspot": [
+        13,
+        30
+      ],
+      "label": "位置选择"
+    },
+    "person": {
+      "path": "states/person.png",
+      "representations": [
+        "states/person.png",
+        "states/person@2x.png",
+        "states/person@5x.png",
+        "states/person@10x.png"
+      ],
+      "preview_source": "states/person_src.png",
+      "hotspot": [
+        8,
+        15
+      ],
+      "label": "人员选择"
+    }
+  }
+}

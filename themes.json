@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "updated": "2026-12-20",
+  "themes": [
+    {
+      "id": "evil-bunny-sticker",
+      "name": "邪恶兔小兔（贴纸）",
+      "version": "1.0",
+      "summary": "萝卜是本体、兔兔是戏 —— 17 个状态各有各的梗（拔剑 / 骑火箭 / 举重 / 拔河 / 滑梯 …）· 贴纸粗描边",
+      "size": 18096177,
+      "sha256": "d0f23a8227c4d1e90032494b515256e06a215363bdadd256bad2a4bc318dd81d",
+      "zip": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/evil-bunny-sticker/dist/evil-bunny-sticker-windows-v1.0.zip",
+      "preview": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/evil-bunny-sticker/previews/theme-preview.png"
+    },
+    {
+      "id": "jade-bunny",
+      "name": "国风玉兔",
+      "version": "8.7",
+      "summary": "青花长耳玉兔 · 17 角色 + 5 动画 · 原生 20 档尺寸（滑块 15 档 + 缩放桶）",
+      "size": 17247993,
+      "sha256": "167fc56055d499c674e37b0fe26c26a7d324cbe0a230b2660750301c4e699245",
+      "zip": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/jade-bunny/dist/jade-bunny-cursor-windows-v8.7.zip",
+      "preview": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/jade-bunny/previews/theme-preview.png"
+    }
+  ]
+}

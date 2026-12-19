@@ -1,0 +1,55 @@
+# cursor-themes · 光标主题库
+
+Windows 10/11 鼠标光标主题的公开主题库。每套主题 = 17 个光标角色（`.cur` / `.ani`）+ `theme.json` + 发布包 zip；配套软件 **光标管家 (Cursor Butler)** 的「主题库」会读取本仓根目录的 [`themes.json`](themes.json) 在线列出并一键安装。
+
+## 主题一览
+
+| id | 名称 | 版本 | 一句话 |
+|---|---|---|---|
+| `evil-bunny-sticker` | 邪恶兔小兔（贴纸） | 1.0 | 萝卜是本体、兔兔是戏 —— 17 个状态各有各的梗 · 贴纸粗描边 |
+| `jade-bunny` | 国风玉兔 | 8.7 | 青花长耳玉兔 · 17 角色 + 5 动画 · 原生 20 档尺寸 |
+
+- 预览：[邪恶兔小兔（贴纸）](themes/evil-bunny-sticker/previews/theme-preview.png) · [国风玉兔](themes/jade-bunny/previews/theme-preview.png)
+- 目录：`themes/<id>/`（`states/`、`previews/`、`hotspots.json`、`artwork-manifest.json`、`tooling/`、`dist/`）
+
+## 安装主题
+
+**推荐**：安装 [光标管家 · Cursor Butler](https://github.com/Awenforever/cursor-butler) → 主窗口「主题库」→ 一键安装/更新。
+
+**手动**：下载对应发布包 zip → 解压 → 双击 `JadeCursorSetup.exe` → 选大小/选项 → 开始安装（全程无需管理员权限；多套主题可共存，在「光标管家」里一键切换）。
+
+## themes.json（软件读取的索引）
+
+```json
+{
+  "schema": 1,
+  "updated": "2026-12-20",
+  "themes": [
+    {
+      "id": "evil-bunny-sticker",
+      "name": "邪恶兔小兔（贴纸）",
+      "version": "1.0",
+      "summary": "…",
+      "size": 18096177,
+      "sha256": "d0f23a82…",
+      "zip": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/evil-bunny-sticker/dist/evil-bunny-sticker-windows-v1.0.zip",
+      "preview": "https://raw.githubusercontent.com/Awenforever/cursor-themes/main/themes/evil-bunny-sticker/previews/theme-preview.png"
+    }
+  ]
+}
+```
+
+字段：`id`（唯一标识，与主题 slug/名匹配用）、`name`、`version`（与主题 `theme.json` 的 version 一致）、`summary`、`size`（字节）、`sha256`（zip 校验）、`zip`（下载地址）、`preview`（预览图）。
+
+## 新增一套主题
+
+1. 在 `themes/<新id>/` 放入构建资产与 `dist/<包名>.zip`（包内须有 `theme.json` + 17 个角色文件 + 通用 `JadeCursorSetup.exe`/`JadeCursorTray.exe` + `SHA256SUMS.txt`）
+2. 在 `themes.json` 的 `themes` 数组追加一项（填好 `sha256` 与 `size`）
+3. 提 PR / 直接提交。
+
+构建流水线与校验脚本见各主题 `tooling/`（`build_states.py` → `make_ani.py` → `build_windows_cursor_17.py` → `validate_windows.py` → `check_ps1.ps1` → `pack_extras.py`）。
+
+## License / Credits
+
+- 构建脚本：MIT（见 [LICENSE](LICENSE)）
+- 美术：见 [CREDITS.md](CREDITS.md)
