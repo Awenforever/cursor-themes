@@ -25,11 +25,11 @@
     {
       "id": "evil-bunny-realistic",
       "name": "邪恶兔小兔（写实）",
-      "version": "1.0",
-      "summary": "写实兔兔 + 真实萝卜 —— 与贴纸版同构的 17 个梗（拔剑 / 骑火箭 / 举重 / 风车 / 滑梯 …）· 写实摄影质感",
-      "size": 11578995,
-      "sha256": "cc07699aff4ae2f8600d9c390fd691cc2fbadce94cfccee08aaa44dd15436235",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.0.zip",
+      "version": "1.1",
+      "summary": "写实兔兔 + 真实萝卜 —— 取自原梗 GIF 的 17 个瞬间：拔萝卜大剑 / 举过头顶 / 骑火箭 / 风车 / 滑梯 / 半眯眼「就这？」… 写实摄影质感",
+      "size": 11617507,
+      "sha256": "acc77e36659f1ed418a4af2b2d520cb4bb21613e84e202a07e97a3070e222149",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.1.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-realistic/previews/theme-preview.png"
     }
   ]

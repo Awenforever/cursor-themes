@@ -21,7 +21,7 @@
       "preview_source": "states/arrow_src.png",
       "hotspot": [
         3,
-        2
+        4
       ],
       "label": "正常选择"
     },
@@ -36,7 +36,7 @@
       "preview_source": "states/help_src.png",
       "hotspot": [
         3,
-        2
+        13
       ],
       "label": "帮助选择"
     },
@@ -50,8 +50,8 @@
       ],
       "preview_source": "states/appstarting_src.png",
       "hotspot": [
-        3,
-        15
+        4,
+        14
       ],
       "label": "后台运行"
     },
@@ -110,7 +110,7 @@
       ],
       "preview_source": "states/nwpen_src.png",
       "hotspot": [
-        3,
+        10,
         26
       ],
       "label": "手写"
@@ -215,8 +215,8 @@
       ],
       "preview_source": "states/hand_src.png",
       "hotspot": [
-        3,
-        8
+        4,
+        14
       ],
       "label": "链接选择"
     },
@@ -230,8 +230,8 @@
       ],
       "preview_source": "states/uparrow_src.png",
       "hotspot": [
-        10,
-        3
+        16,
+        4
       ],
       "label": "候选选择"
     },

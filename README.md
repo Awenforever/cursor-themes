@@ -7,7 +7,7 @@ Windows 11 鼠标光标主题的公开主题库。每套主题 = 17 个光标角
 | id | 名称 | 版本 | 一句话 |
 |---|---|---|---|
 | `evil-bunny-sticker` | 邪恶兔小兔（贴纸） | 1.0 | 萝卜是本体、兔兔是戏 —— 17 个状态各有各的梗 · 贴纸粗描边 |
-| `evil-bunny-realistic` | 邪恶兔小兔（写实） | 1.0 | 写实兔兔 + 真实萝卜 —— 与贴纸版同构的 17 个梗 · 写实摄影质感 |
+| `evil-bunny-realistic` | 邪恶兔小兔（写实） | 1.1 | 写实兔兔 + 真实萝卜 —— 取自梗 GIF 的 17 个瞬间（耳朵/表情/体态各不同）· 写实摄影质感 |
 | `jade-bunny` | 国风玉兔 | 8.7 | 青花长耳玉兔 · 17 角色 + 5 动画 · 原生 20 档尺寸 |
 
 - 预览：[邪恶兔小兔（贴纸）](themes/evil-bunny-sticker/previews/theme-preview.png) · [邪恶兔小兔（写实）](themes/evil-bunny-realistic/previews/theme-preview.png) · [国风玉兔](themes/jade-bunny/previews/theme-preview.png)
