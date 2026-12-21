@@ -3,8 +3,8 @@
 > 第三套光标主题（B 贴纸套的写实姊妹版）· 原梗 GIF 的绒毛兔本兔（宽扁脸 + 小眼睛 + 长垂耳 + 蓬松绒毛）+ 真实带泥胡萝卜 · 17 个瞬间各有梗（v1.5：09/12/13 去箭头改普通萝卜尖 + 17 按原梗结尾还原「兔子比耶」绿幕无背景）
 
 - **主题名**：邪恶兔小兔（写实）
-- **标识**：`theme.evil-bunny-realistic` · slug `theme-evil-bunny-realistic-a9d14eb8de` · 版本 `1.5`
-- **发布包**：`dist/evil-bunny-realistic-windows-v1.5.zip`（sha256 见同名 `.sha256`）
+- **标识**：`theme.evil-bunny-realistic` · slug `theme-evil-bunny-realistic-a9d14eb8de` · 版本 `1.6`
+- **发布包**：`dist/evil-bunny-realistic-windows-v1.6.zip`（sha256 见同名 `.sha256`）
 - **美术来源**：Gemini 出图 d3 全套（17 张 2048×2048 纯绿底原图未随库发布；生成时随首条提示词附带 4 张原梗参考图——写实定妆照 / 夕阳「就这？」/ 拔萝卜 / 背影——以锚定角色身份；`states/*_src.png` 为写实抠图 unmix + despill 归一化后的 1024 透明底成品）
 - **v1.1 → v1.2**：按原梗参考图重出（d3）——把原梗兔子的宽扁脸、小眼睛、下垂长耳、绒毛感与痞萌表情写进角色圣经（[EYES - THE SIGNATURE] 半眯眼规则），随 4 张参考图喂给 Gemini；每态独立提示词、单轮生成，返修一律用 Edit prompt 改原提示词（不再追加 redo 消息，避免上下文污染）；17 张逐张验收；热点随之重算
 - **v1.2 → v1.3**：按用户反馈返修 4 态（Edit prompt）——09/12/13 的胡萝卜去掉箭头造型改为普通萝卜尖（09 单根竖直萝卜、12 斜向长萝卜、13 四向萝卜风车均为自然萝卜尖 + 叶簇）；17 换成原梗结尾的「兔子比耶」：V 手势 + 夕阳，**无萝卜**

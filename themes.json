@@ -5,31 +5,31 @@
     {
       "id": "evil-bunny-sticker",
       "name": "邪恶兔小兔（贴纸）",
-      "version": "1.0",
+      "version": "1.1",
       "summary": "萝卜是本体、兔兔是戏 —— 17 个状态各有各的梗（拔剑 / 骑火箭 / 举重 / 拔河 / 滑梯 …）· 贴纸粗描边",
-      "size": 10899187,
-      "sha256": "e7ea809268942830261b0ae0361c9001e457d959c92629f7b643c9111c965c15",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-sticker-windows-v1.0.zip",
+      "size": 10878782,
+      "sha256": "6d7733a72d39c6f787add3d9fbfb86fe2363672d38cd88e979972f62aa8aa6cd",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-sticker-windows-v1.1.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-sticker/previews/theme-preview.png"
     },
     {
       "id": "jade-bunny",
       "name": "国风玉兔",
-      "version": "8.7",
+      "version": "8.8",
       "summary": "青花长耳玉兔 · 17 角色 + 5 动画 · 原生 20 档尺寸（滑块 15 档 + 缩放桶）",
-      "size": 10607500,
-      "sha256": "9f5b6476a6d32b428d654a8b07390cb5a778af184d41c3c5e046dbf193a8d9e9",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/jade-bunny-cursor-windows-v8.7.zip",
+      "size": 10559285,
+      "sha256": "4ae43f36cad624228af55f8905640a0ecc42926ebcd449562552943b3fd3a1c2",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/jade-bunny-cursor-windows-v8.8.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/jade-bunny/previews/theme-preview.png"
     },
     {
       "id": "evil-bunny-realistic",
       "name": "邪恶兔小兔（写实）",
-      "version": "1.5",
+      "version": "1.6",
       "summary": "原梗 GIF 的绒毛兔本兔（4 张原梗参考图锚定）—— 17 个瞬间：拔萝卜 / 举过头顶 / 骑火箭 / 风车 / 滑梯 / 比耶「就这？」… 写实摄影质感",
-      "size": 14203074,
-      "sha256": "9c8f449f8b47716b73cb6b10320f12ff317b338cbcaecd60ed25b7da7b0fbd88",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.5.zip",
+      "size": 14196911,
+      "sha256": "6bf33cefa851b134954db50a27b9cd3372a16b4d00834a2a4904f1ffd0af8af8",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.6.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-realistic/previews/theme-preview.png"
     }
   ]

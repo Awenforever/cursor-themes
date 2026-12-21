@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from colorkey import _box_blur, _components  # noqa: E402
 from build_windows_cursor_17 import write_cur  # noqa: E402
+from normalize import clarify_small  # noqa: E402
 
 SIZES = (32, 48, 64, 72, 80, 96, 120, 128)  # native layer ladder for sliders 1-5 + 7 at 100-149%, sliders 1-4 at 150-199% (bucket x1.5); PNG layers keep every image start <= 65535 (144 would exceed it: 67348)
 STATE_TO_ROLE = {"wait": "Wait", "appstarting": "AppStarting", "help": "Help", "pin": "Pin", "no": "No"}
@@ -179,7 +180,8 @@ def build_state(state: str, hotspots: dict, out_dir: Path) -> dict:
     tmp.mkdir(parents=True, exist_ok=True)
     for i, fr in enumerate(frames):
         for size in SIZES:
-            fr.resize((size, size), Image.Resampling.LANCZOS).save(tmp / f"f{i:02d}_{size}.png")
+            img = clarify_small(fr, size) if size in (32, 48) else fr.resize((size, size), Image.Resampling.LANCZOS)
+            img.save(tmp / f"f{i:02d}_{size}.png")
     ladders = [SIZES] + [tuple(s for s in SIZES if s not in dropped) for dropped in LADDER_FALLBACKS]
     chosen = None
     for ladder in ladders:

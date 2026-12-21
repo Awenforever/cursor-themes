@@ -8,31 +8,49 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 CANVAS = 1024
 CONTENT = 880
 REPS = (("", 32), ("@2x", 64), ("@5x", 160), ("@10x", 320))
 
 
-def enhance_small(img: Image.Image) -> Image.Image:
-    """Tiny-size boost: strengthen the dark outline and alpha so 32px stays crisp."""
-    arr = np.asarray(img.convert("RGBA")).astype(np.float32)
-    h, w = arr.shape[:2]
-    lum = arr[..., :3].mean(axis=-1)
-    alpha = np.clip(arr[..., 3] * 1.12, 0, 255)
-    dark = (lum < 115) & (alpha > 90)
-    padded = np.pad(dark, 1, constant_values=False)
-    grown = np.zeros_like(dark)
-    for dy in range(3):
-        for dx in range(3):
-            grown |= padded[dy : dy + h, dx : dx + w]
-    ring = grown & ~dark & (alpha > 40)
-    rgb = arr[..., :3]
-    rgb[dark] = np.clip(rgb[dark] * 0.84, 0, 255)
-    rgb[ring] = np.clip(rgb[ring] * 0.55, 0, 255)
-    out = np.dstack([rgb, alpha]).clip(0, 255).astype(np.uint8)
-    return Image.fromarray(out, "RGBA")
+def premult_resize(canvas: Image.Image, size: int) -> np.ndarray:
+    """Premultiplied-alpha LANCZOS downscale -> float RGBA array (0..1)."""
+    a = np.asarray(canvas.convert("RGBA")).astype(np.float32) / 255.0
+    al = a[..., 3]
+    out = np.zeros((size, size, 4), np.float32)
+    for c in range(3):
+        ch = Image.fromarray(np.clip(a[..., c] * al * 255.0 + 0.5, 0, 255).astype(np.uint8), "L").resize(
+            (size, size), Image.Resampling.LANCZOS)
+        out[..., c] = np.asarray(ch, dtype=np.float32) / 255.0
+    ch = Image.fromarray(np.clip(al * 255.0 + 0.5, 0, 255).astype(np.uint8), "L").resize(
+        (size, size), Image.Resampling.LANCZOS)
+    out[..., 3] = np.asarray(ch, dtype=np.float32) / 255.0
+    rgb = np.where(out[..., 3:4] > 1e-4, out[..., :3] / np.maximum(out[..., 3:4], 1e-4), 0.0)
+    return np.dstack([np.clip(rgb, 0, 1), np.clip(out[..., 3], 0, 1)])
+
+
+def clarify_small(canvas: Image.Image, size: int, sharpen: float = 0.6, dark_gain: float = 0.22,
+                  alpha_floor: float = 0.03, alpha_gain: float = 0.10) -> Image.Image:
+    """Small-size clarity pass: premultiplied downscale + smooth edge/outline shaping (no binary masks)."""
+    arr = premult_resize(canvas, size)
+    rgb = arr[..., :3].copy()
+    al = np.clip((arr[..., 3] - alpha_floor) * (1.0 + alpha_gain), 0, 1)
+    lum = rgb.mean(axis=-1)
+    t = np.clip((0.55 - lum) / 0.35, 0, 1)
+    w = (t * t * (3 - 2 * t)) * np.clip(al * 1.5, 0, 1)
+    rgb = rgb * (1 - dark_gain * w[..., None])
+    img = Image.fromarray((np.clip(np.dstack([rgb, al]), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+    if sharpen > 0:
+        blur = img.filter(ImageFilter.GaussianBlur(0.8))
+        a0 = np.asarray(img).astype(np.float32)
+        a1 = np.asarray(blur).astype(np.float32)
+        r2 = a0[..., :3] + (a0[..., :3] - a1[..., :3]) * sharpen
+        m = np.clip(a0[..., 3:4] / 128.0, 0, 1)
+        r2 = a0[..., :3] * (1 - m) + np.clip(r2, 0, 255) * m
+        img = Image.fromarray(np.dstack([np.clip(r2, 0, 255), a0[..., 3]]).astype(np.uint8), "RGBA")
+    return img
 
 
 def normalize(cut: Path, state: str, out_dir: Path) -> dict:
@@ -53,9 +71,10 @@ def normalize(cut: Path, state: str, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     canvas.save(out_dir / f"{state}_src.png")
     for suffix, size in REPS:
-        rep = canvas.resize((size, size), Image.Resampling.LANCZOS)
         if size == 32:
-            rep = enhance_small(rep)
+            rep = clarify_small(canvas, size)
+        else:
+            rep = canvas.resize((size, size), Image.Resampling.LANCZOS)
         rep.save(out_dir / f"{state}{suffix}.png")
 
     # safe-border check on the largest representation, same rule as the skill

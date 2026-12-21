@@ -3,8 +3,8 @@
 > 第二套光标主题 · 萝卜是本体（它就是鼠标指针），兔兔是戏 · 17 个状态各有各的梗（v5 全套）
 
 - **主题名**：邪恶兔小兔（贴纸）
-- **标识**：`theme.evil-bunny-sticker` · slug `theme-evil-bunny-sticker-87839e83b0` · 版本 `1.0`
-- **发布包**：`dist/evil-bunny-sticker-windows-v1.0.zip`（sha256 见同名 `.sha256`）
+- **标识**：`theme.evil-bunny-sticker` · slug `theme-evil-bunny-sticker-87839e83b0` · 版本 `1.1`
+- **发布包**：`dist/evil-bunny-sticker-windows-v1.1.zip`（sha256 见同名 `.sha256`）
 - **美术来源**：Gemini 出图 v5 全套（17 张 2048×2048 纯绿底原图未随库发布；`states/*_src.png` 为抠图归一化后的 1024 透明底成品）
 
 ## 17 状态（v5 梗表）

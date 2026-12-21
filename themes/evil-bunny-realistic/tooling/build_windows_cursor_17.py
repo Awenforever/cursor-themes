@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from prepare_cursor import CURSOR_SIZE, PNG_SIGNATURE, read_png_metadata
+from normalize import clarify_small
 
 
 class WindowsCursorRole(NamedTuple):
@@ -21,7 +22,7 @@ class WindowsCursorRole(NamedTuple):
     system_cursor_id: int
 
 
-BUNDLE_VERSION = "1.5"   # 邪恶兔小兔（写实） v1.5（写入 theme.json）
+BUNDLE_VERSION = "1.6"   # 邪恶兔小兔（写实） v1.5（写入 theme.json）
 
 WINDOWS_CURSOR_ROLES = {
     "Arrow": WindowsCursorRole("arrow", 32512),
@@ -343,6 +344,8 @@ def _write_runtime_artwork(source: Path, output_root: Path, state: str, small32:
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 if size == 32 and small32 is not None:
                     shutil.copyfile(small32, destination)
+                elif size == 48:
+                    clarify_small(rgba, size).save(destination, format="PNG")
                 else:
                     rgba.resize((size, size), Image.Resampling.LANCZOS).save(destination, format="PNG")
     except OSError as error:
@@ -580,7 +583,7 @@ Arrow、文本选择、链接选择、调整大小类最常用；忙碌、后台
 
 ## 小尺寸提示
 
-32×32 档对黑描边做了 1px 增强以保持清晰；日常建议 64×64（小）或更高档位。
+32/48 档采用预乘 alpha 抗锯齿下采样 + 柔和描边增强（无硬阈值灰晕）；日常建议 64×64（小）或更高档位。
 """
 
 
