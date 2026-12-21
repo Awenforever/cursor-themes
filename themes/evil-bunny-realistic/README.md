@@ -1,13 +1,14 @@
 # 邪恶兔小兔（写实） · Windows 鼠标指针主题
 
-> 第三套光标主题（B 贴纸套的写实姊妹版）· 原梗 GIF 的绒毛兔本兔（宽扁脸 + 小眼睛 + 长垂耳 + 蓬松绒毛）+ 真实带泥胡萝卜 · 17 个瞬间各有梗（v1.3：09/12/13 去箭头改普通萝卜尖 + 17 改原梗「兔子比耶」无萝卜）
+> 第三套光标主题（B 贴纸套的写实姊妹版）· 原梗 GIF 的绒毛兔本兔（宽扁脸 + 小眼睛 + 长垂耳 + 蓬松绒毛）+ 真实带泥胡萝卜 · 17 个瞬间各有梗（v1.4：09/12/13 去箭头改普通萝卜尖 + 17 原梗「兔子比耶」绿幕无背景无萝卜）
 
 - **主题名**：邪恶兔小兔（写实）
-- **标识**：`theme.evil-bunny-realistic` · slug `theme-evil-bunny-realistic-a9d14eb8de` · 版本 `1.3`
-- **发布包**：`dist/evil-bunny-realistic-windows-v1.3.zip`（sha256 见同名 `.sha256`）
+- **标识**：`theme.evil-bunny-realistic` · slug `theme-evil-bunny-realistic-a9d14eb8de` · 版本 `1.4`
+- **发布包**：`dist/evil-bunny-realistic-windows-v1.4.zip`（sha256 见同名 `.sha256`）
 - **美术来源**：Gemini 出图 d3 全套（17 张 2048×2048 纯绿底原图未随库发布；生成时随首条提示词附带 4 张原梗参考图——写实定妆照 / 夕阳「就这？」/ 拔萝卜 / 背影——以锚定角色身份；`states/*_src.png` 为写实抠图 unmix + despill 归一化后的 1024 透明底成品）
 - **v1.1 → v1.2**：按原梗参考图重出（d3）——把原梗兔子的宽扁脸、小眼睛、下垂长耳、绒毛感与痞萌表情写进角色圣经（[EYES - THE SIGNATURE] 半眯眼规则），随 4 张参考图喂给 Gemini；每态独立提示词、单轮生成，返修一律用 Edit prompt 改原提示词（不再追加 redo 消息，避免上下文污染）；17 张逐张验收；热点随之重算
 - **v1.2 → v1.3**：按用户反馈返修 4 态（Edit prompt）——09/12/13 的胡萝卜去掉箭头造型改为普通萝卜尖（09 单根竖直萝卜、12 斜向长萝卜、13 四向萝卜风车均为自然萝卜尖 + 叶簇）；17 换成原梗结尾的「兔子比耶」：V 手势 + 夕阳，**无萝卜**
+- **v1.3 → v1.4**：17 去掉圆徽章与夕阳背景——原梗结尾的「兔子比耶」直接放在 #00FF00 绿幕上（无萝卜、无场景），与其余 16 态一致
 
 ## 17 状态（梗表 · 耳朵/表情/体态矩阵）
 
@@ -29,7 +30,7 @@
 | 14 | UpArrow 候选选择 | 举直立萝卜火炬仰望，尖端星芒、叶丛朝下 | 一耳指向萝卜、一耳垂 · 仰望得意小笑 | (10,4) 顶尖端 |
 | 15 | Hand 链接选择 | 前爪朝左上伸（肉垫 + 指尖点击星芒），另一爪垂在身侧；萝卜立在一旁 | 左耳后甩、右耳垂向萝卜 · 眨眼 wink | (3,12) 爪尖 |
 | 16 | Pin 位置选择 | 双爪把倒立萝卜（叶朝上、尖朝下）钉下压，底尖冲击尘 | 两耳向两侧下垂 · 鼓腮抿嘴使狠 | (16,29) 底尖端 |
-| 17 | Person 人员选择 | 圆徽章内肖像：夕阳暖光下兔子举爪比耶（V 手势），无萝卜（GIF 结尾） | 一耳横垂（内耳映暖光）、一耳翘起 · 半垂眼斜睨 | (16,16) 中心 |
+| 17 | Person 人员选择 | 原梗结尾「兔子比耶」：举爪 V 手势，无萝卜、无背景（直接绿幕） | 一耳横垂、一耳翘起 · 半垂眼斜睨、淡定 | (16,16) 中心 |
 
 （角色序 `hand` 在 `uparrow` 前为 Windows 角色顺序；预览图/打包按该序编号，对应关系见 `artwork-manifest.json`。）
 
@@ -56,8 +57,8 @@ themes/evil-bunny-realistic/
 ├─ artwork-manifest.json
 ├─ previews/           # theme-preview.png / small-sizes.png / hotspot-review.png / anim-*-strip.png
 └─ dist/
-   ├─ evil-bunny-realistic-windows-v1.3.zip
-   └─ evil-bunny-realistic-windows-v1.3.zip.sha256
+   ├─ evil-bunny-realistic-windows-v1.4.zip
+   └─ evil-bunny-realistic-windows-v1.4.zip.sha256
 ```
 
 ## 重新构建
@@ -79,9 +80,9 @@ $PY tooling/check_small.py --states-dir states --output previews/small-sizes.png
 # 然后打包 zip（root: EvilBunnyRealistic-Windows-v1.2/）+ .sha256
 ```
 
-## 验证记录（v1.3）
+## 验证记录（v1.4）
 
 - `validate_windows.py`：17 角色 × 20 档尺寸 + 热点等比 → **ALL PASS**
 - `check_ps1.ps1`：16 个 `.ps1` 语法 → **0 failed**
 - `SHA256SUMS.txt`：52 个文件，解压后复验一致
-- zip：`evil-bunny-realistic-windows-v1.3.zip` · 14,286,394 B · sha256 `df3bcc785e49fe99968b3b0d5e46bd5f740a23cb20d4cad19886452e40ab9c35`
+- zip：`evil-bunny-realistic-windows-v1.4.zip` · 14,143,030 B · sha256 `a96e7150a28ee6b8f1a59638afe618958b27f0b46c59c627f745033f59387544`

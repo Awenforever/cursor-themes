@@ -21,7 +21,7 @@ class WindowsCursorRole(NamedTuple):
     system_cursor_id: int
 
 
-BUNDLE_VERSION = "1.3"   # 邪恶兔小兔（写实） v1.3（写入 theme.json）
+BUNDLE_VERSION = "1.4"   # 邪恶兔小兔（写实） v1.4（写入 theme.json）
 
 WINDOWS_CURSOR_ROLES = {
     "Arrow": WindowsCursorRole("arrow", 32512),
