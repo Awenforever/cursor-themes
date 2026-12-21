@@ -52,7 +52,7 @@ def guess(state: str) -> tuple[float, float]:
     return 512.0, 512.0
 
 
-OVERRIDES: dict[str, tuple[float, float]] = {"nwpen": (335.0, 870.0)}  # d3: nib at ~(335,870) in 1024 normalized canvas
+OVERRIDES: dict[str, tuple[float, float]] = {"nwpen": (335.0, 870.0)}  # d2: nib at ~(335,870) in 1024 src
 
 TARGETS = {
     "arrow": "左上 剑尖", "help": "左上 萝卜尖", "appstarting": "左 火箭头", "wait": "中心",

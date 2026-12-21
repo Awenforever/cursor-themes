@@ -141,7 +141,7 @@
       "preview_source": "states/sizens_src.png",
       "hotspot": [
         16,
-        15
+        16
       ],
       "label": "垂直调整"
     },
@@ -201,7 +201,7 @@
       "preview_source": "states/sizeall_src.png",
       "hotspot": [
         16,
-        15
+        16
       ],
       "label": "移动"
     },
