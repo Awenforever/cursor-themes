@@ -21,7 +21,7 @@
       "preview_source": "states/arrow_src.png",
       "hotspot": [
         3,
-        4
+        5
       ],
       "label": "正常选择"
     },
@@ -35,8 +35,8 @@
       ],
       "preview_source": "states/help_src.png",
       "hotspot": [
-        3,
-        13
+        5,
+        3
       ],
       "label": "帮助选择"
     },
@@ -50,8 +50,8 @@
       ],
       "preview_source": "states/appstarting_src.png",
       "hotspot": [
-        4,
-        14
+        3,
+        21
       ],
       "label": "后台运行"
     },
@@ -111,7 +111,7 @@
       "preview_source": "states/nwpen_src.png",
       "hotspot": [
         10,
-        26
+        27
       ],
       "label": "手写"
     },
@@ -141,7 +141,7 @@
       "preview_source": "states/sizens_src.png",
       "hotspot": [
         16,
-        16
+        15
       ],
       "label": "垂直调整"
     },
@@ -201,7 +201,7 @@
       "preview_source": "states/sizeall_src.png",
       "hotspot": [
         16,
-        16
+        15
       ],
       "label": "移动"
     },
@@ -215,8 +215,8 @@
       ],
       "preview_source": "states/hand_src.png",
       "hotspot": [
-        4,
-        14
+        3,
+        12
       ],
       "label": "链接选择"
     },
@@ -230,7 +230,7 @@
       ],
       "preview_source": "states/uparrow_src.png",
       "hotspot": [
-        16,
+        10,
         4
       ],
       "label": "候选选择"

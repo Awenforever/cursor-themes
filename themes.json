@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-20",
+  "updated": "2026-12-21",
   "themes": [
     {
       "id": "evil-bunny-sticker",
@@ -25,11 +25,11 @@
     {
       "id": "evil-bunny-realistic",
       "name": "邪恶兔小兔（写实）",
-      "version": "1.1",
-      "summary": "写实兔兔 + 真实萝卜 —— 取自原梗 GIF 的 17 个瞬间：拔萝卜大剑 / 举过头顶 / 骑火箭 / 风车 / 滑梯 / 半眯眼「就这？」… 写实摄影质感",
-      "size": 11617507,
-      "sha256": "acc77e36659f1ed418a4af2b2d520cb4bb21613e84e202a07e97a3070e222149",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.1.zip",
+      "version": "1.2",
+      "summary": "原梗 GIF 的绒毛兔本兔（4 张原梗参考图锚定）—— 17 个瞬间：拔萝卜 / 举过头顶 / 骑火箭 / 风车 / 滑梯 / 半眯眼「就这？」… 写实摄影质感",
+      "size": 14325631,
+      "sha256": "ec474985bc739fc0e2bd4e67362f537e8e243e209941e200dc9010a12f9e0a70",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.2.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-realistic/previews/theme-preview.png"
     }
   ]
