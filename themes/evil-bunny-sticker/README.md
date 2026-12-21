@@ -81,6 +81,6 @@ $PY tooling/check_small.py --states-dir states --output previews/small-sizes.png
 
 - `validate_windows.py`：17 角色 × 20 档尺寸 + 热点等比 → **ALL PASS**
 - `check_ps1.ps1`：16 个 `.ps1` 语法 → **0 failed**
-- `SHA256SUMS.txt`：392 个文件，解压后复验 392/392 一致
+- `SHA256SUMS.txt`：52 个文件，解压后复验一致
 - `LoadCursorFromFile` 只读冒烟：17/17 可加载（`.cur` 12 + `.ani` 5）
-- zip：`evil-bunny-sticker-windows-v1.0.zip` · 393 文件 · 18,096,177 B · sha256 `d0f23a8227c4d1e90032494b515256e06a215363bdadd256bad2a4bc318dd81d`（随软件 v4.0.0 重打包）
+- zip：`evil-bunny-sticker-windows-v1.0.zip` · 10,898,710 B · sha256 `3309914424a383d7661a7d12604249a5188e100b98db2eb6958f60715b6a6e1a`（随软件 v4.1.0 重打包）
