@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "themes": [
     {
       "id": "evil-bunny-sticker",
       "name": "邪恶兔小兔（贴纸）",
       "version": "1.1",
       "summary": "萝卜是本体、兔兔是戏 —— 17 个状态各有各的梗（拔剑 / 骑火箭 / 举重 / 拔河 / 滑梯 …）· 贴纸粗描边",
-      "size": 10886449,
-      "sha256": "27a07e73ab6abe7f511d445460512ac281c516e3d07df8b150ace9cec6b87bcb",
+      "size": 10887096,
+      "sha256": "3ebf9423645ee9b45594511b6ef4847e02d598dca1eb3b5438391be5c7fd2977",
       "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-sticker-windows-v1.1.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-sticker/previews/theme-preview.png"
     },
@@ -17,8 +17,8 @@
       "name": "国风玉兔",
       "version": "8.8",
       "summary": "青花长耳玉兔 · 17 角色 + 5 动画 · 原生 20 档尺寸（滑块 15 档 + 缩放桶）",
-      "size": 10566956,
-      "sha256": "ee465578a747d25db632628590a673fe724d573354488dbd0ab0f991fde0258f",
+      "size": 10567600,
+      "sha256": "a6bbbfe821895a1885e7d9ad077a3e6b64408cda8b7a3579224021ffc5125277",
       "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/jade-bunny-cursor-windows-v8.8.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/jade-bunny/previews/theme-preview.png"
     },
@@ -27,8 +27,8 @@
       "name": "邪恶兔小兔（写实）",
       "version": "1.6",
       "summary": "原梗 GIF 的绒毛兔本兔（4 张原梗参考图锚定）—— 17 个瞬间：拔萝卜 / 举过头顶 / 骑火箭 / 风车 / 滑梯 / 比耶「就这？」… 写实摄影质感",
-      "size": 14204578,
-      "sha256": "f7d04a2bd12c02385b90c6bef3a4c2ae3def3a0536c92b1abda2930b3abcbc24",
+      "size": 14205226,
+      "sha256": "c7a348af728f95cb7e82c0566d67d648dea9d9a9d8b4a124a59cdfd8634d1dcc",
       "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.6.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-realistic/previews/theme-preview.png"
     }
