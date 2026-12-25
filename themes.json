@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-22",
+  "updated": "2026-12-25",
   "themes": [
     {
       "id": "evil-bunny-sticker",
@@ -31,6 +31,16 @@
       "sha256": "c7a348af728f95cb7e82c0566d67d648dea9d9a9d8b4a124a59cdfd8634d1dcc",
       "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/evil-bunny-realistic-windows-v1.6.zip",
       "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/evil-bunny-realistic/previews/theme-preview.png"
+    },
+    {
+      "id": "cat-cursor",
+      "name": "猫光标",
+      "version": "1.0",
+      "summary": "从网页里跳出来的黑猫 · 17 个状态全覆盖 · 5 个 .ani 动画（转圈/走路/问号/定位/禁止）· 贴纸白边 + 琥珀点缀",
+      "size": 6958272,
+      "sha256": "0678ac3c7592f9a1f13f580bebb13669f243711659a081fbcf225e3f51f379d4",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/cat-cursor-windows-v1.0.zip",
+      "preview": "https://github.com/Awenforever/cursor-themes/blob/main/themes/cat-cursor/previews/theme-preview.png"
     }
   ]
 }

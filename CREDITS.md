@@ -4,3 +4,7 @@
 - **邪恶兔小兔（贴纸）**（evil-bunny-sticker）：角色灵感来自作者收藏的微信表情（小兔举萝卜的「小魔王」做派）；17 状态为基于该梗的原创二次创作（Gemini 生成 + 本地绿幕抠图/归一化/动画/打包）。
 - 构建脚本派生自 [kaomei/mouse-pointer-theme-maker](https://github.com/kaomei/mouse-pointer-theme-maker)（MIT）。
 - 如认为本库内容侵犯了你的权益，请提 issue 联系处理。
+
+## 猫光标（cat-cursor）
+- 原型：网页交互猫 **Cat cursor**（https://cat-cursor-xi.vercel.app ，作者 @bitan_builds）。
+- 本主题 17 个姿态由该站点自带猫引擎（CatRig/CatClips）在本地离线渲染，矢量点缀与构建脚本为原创（MIT）。致敬复刻；公开发布前请确认原作者授权。

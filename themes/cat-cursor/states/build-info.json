@@ -1,0 +1,363 @@
+{
+  "arrow": {
+    "state": "arrow",
+    "content_bbox": [
+      216,
+      179,
+      806,
+      937
+    ],
+    "content_size": [
+      590,
+      758
+    ],
+    "canvas_bbox": [
+      169,
+      72,
+      854,
+      952
+    ],
+    "scale": 1.1609,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "正常选择"
+  },
+  "help": {
+    "state": "help",
+    "content_bbox": [
+      256,
+      131,
+      957,
+      938
+    ],
+    "content_size": [
+      701,
+      807
+    ],
+    "canvas_bbox": [
+      130,
+      72,
+      894,
+      952
+    ],
+    "scale": 1.0905,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "帮助选择"
+  },
+  "crosshair": {
+    "state": "crosshair",
+    "content_bbox": [
+      28,
+      28,
+      996,
+      996
+    ],
+    "content_size": [
+      968,
+      968
+    ],
+    "canvas_bbox": [
+      72,
+      72,
+      952,
+      952
+    ],
+    "scale": 0.9091,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "精确选择"
+  },
+  "ibeam": {
+    "state": "ibeam",
+    "content_bbox": [
+      351,
+      87,
+      673,
+      809
+    ],
+    "content_size": [
+      322,
+      722
+    ],
+    "canvas_bbox": [
+      316,
+      72,
+      708,
+      952
+    ],
+    "scale": 1.2188,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "文本选择"
+  },
+  "nwpen": {
+    "state": "nwpen",
+    "content_bbox": [
+      153,
+      215,
+      917,
+      933
+    ],
+    "content_size": [
+      764,
+      718
+    ],
+    "canvas_bbox": [
+      72,
+      98,
+      952,
+      925
+    ],
+    "scale": 1.1518,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "手写"
+  },
+  "no": {
+    "state": "no",
+    "content_bbox": [
+      43,
+      255,
+      757,
+      972
+    ],
+    "content_size": [
+      714,
+      717
+    ],
+    "canvas_bbox": [
+      74,
+      72,
+      950,
+      952
+    ],
+    "scale": 1.2273,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "不可用"
+  },
+  "sizens": {
+    "state": "sizens",
+    "content_bbox": [
+      334,
+      113,
+      801,
+      931
+    ],
+    "content_size": [
+      467,
+      818
+    ],
+    "canvas_bbox": [
+      261,
+      72,
+      763,
+      952
+    ],
+    "scale": 1.0758,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "垂直调整"
+  },
+  "sizewe": {
+    "state": "sizewe",
+    "content_bbox": [
+      109,
+      334,
+      928,
+      801
+    ],
+    "content_size": [
+      819,
+      467
+    ],
+    "canvas_bbox": [
+      72,
+      261,
+      952,
+      763
+    ],
+    "scale": 1.0745,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "水平调整"
+  },
+  "sizenwse": {
+    "state": "sizenwse",
+    "content_bbox": [
+      176,
+      227,
+      857,
+      818
+    ],
+    "content_size": [
+      681,
+      591
+    ],
+    "canvas_bbox": [
+      72,
+      130,
+      952,
+      894
+    ],
+    "scale": 1.2922,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "对角调整一"
+  },
+  "sizenesw": {
+    "state": "sizenesw",
+    "content_bbox": [
+      222,
+      166,
+      814,
+      847
+    ],
+    "content_size": [
+      592,
+      681
+    ],
+    "canvas_bbox": [
+      129,
+      72,
+      894,
+      952
+    ],
+    "scale": 1.2922,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "对角调整二"
+  },
+  "sizeall": {
+    "state": "sizeall",
+    "content_bbox": [
+      33,
+      34,
+      991,
+      991
+    ],
+    "content_size": [
+      958,
+      957
+    ],
+    "canvas_bbox": [
+      72,
+      72,
+      952,
+      951
+    ],
+    "scale": 0.9186,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "移动"
+  },
+  "hand": {
+    "state": "hand",
+    "content_bbox": [
+      227,
+      175,
+      781,
+      893
+    ],
+    "content_size": [
+      554,
+      718
+    ],
+    "canvas_bbox": [
+      172,
+      72,
+      851,
+      952
+    ],
+    "scale": 1.2256,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "链接选择"
+  },
+  "uparrow": {
+    "state": "uparrow",
+    "content_bbox": [
+      256,
+      31,
+      957,
+      938
+    ],
+    "content_size": [
+      701,
+      907
+    ],
+    "canvas_bbox": [
+      172,
+      72,
+      852,
+      952
+    ],
+    "scale": 0.9702,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "候选选择"
+  },
+  "pin": {
+    "state": "pin",
+    "content_bbox": [
+      256,
+      143,
+      967,
+      938
+    ],
+    "content_size": [
+      711,
+      795
+    ],
+    "canvas_bbox": [
+      118,
+      72,
+      905,
+      952
+    ],
+    "scale": 1.1069,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "位置选择"
+  },
+  "person": {
+    "state": "person",
+    "content_bbox": [
+      144,
+      167,
+      757,
+      988
+    ],
+    "content_size": [
+      613,
+      821
+    ],
+    "canvas_bbox": [
+      183,
+      72,
+      840,
+      952
+    ],
+    "scale": 1.0719,
+    "safe_border_px_at_320": 20,
+    "safe_border_ok": true,
+    "label": "人员选择"
+  },
+  "appstarting": {
+    "label": "后台运行",
+    "frames": 8,
+    "canvas": [
+      1024,
+      1024
+    ]
+  },
+  "wait": {
+    "label": "忙碌状态",
+    "frames": 12,
+    "canvas": [
+      1024,
+      1024
+    ]
+  }
+}
