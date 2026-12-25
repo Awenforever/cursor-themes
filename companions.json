@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "updated": "2026-12-26",
+  "companions": [
+    {
+      "id": "cat-cursor",
+      "name": "猫光标",
+      "version": "1.0.0",
+      "summary": "从网页里跳出来的黑猫 · 原版引擎，追着你的鼠标玩",
+      "size": 0,
+      "sha256": "",
+      "zip": "",
+      "preview": "",
+      "engine": "js-original",
+      "builtin": true
+    }
+  ]
+}

@@ -55,3 +55,7 @@ Windows 11 鼠标光标主题的公开主题库。每套主题 = 17 个光标角
 
 - 构建脚本：MIT（见 [LICENSE](LICENSE)）
 - 美术：见 [CREDITS.md](CREDITS.md)
+
+## companions.json（光标替身索引，v4.6.0+）
+
+光标管家「主题库」的「光标替身」分区读取本仓根目录 [`companions.json`](companions.json)：列出可用替身（`id/name/version/summary/engine/size/sha256/zip/preview/builtin`）。内置替身 `cat-cursor`（猫光标原版引擎）随管家分发，`builtin: true` 且 `zip` 为空；第三方替身包以 zip 形式发布（含 `companion.json` + JS 引擎文件），安装到 `%LOCALAPPDATA%\JadeCursor\Companions\<id>\`。
