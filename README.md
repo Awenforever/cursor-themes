@@ -58,9 +58,8 @@ Windows 11 鼠标光标主题的公开主题库。每套主题 = 17 个光标角
 
 ## companions.json（光标替身索引，v4.6.0+）
 
-光标管家「主题库」的「光标替身」分区读取本仓根目录 [`companions.json`](companions.json)：列出可用替身（`id/name/version/summary/engine/size/sha256/zip/preview/builtin`）。内置替身 `cat-cursor`（猫光标原版引擎）随管家分发，`builtin: true` 且 `zip` 为空；第三方替身包以 zip 形式发布（含 `companion.json` + JS 引擎文件），安装到 `%LOCALAPPDATA%\JadeCursor\Companions\<id>\`。
+光标管家「主题库」的「替身」分区读取本仓根目录 [`companions.json`](companions.json)：列出可用替身（`id/name/version/summary/engine/size/sha256/zip/preview/builtin`）。内置替身 `cat-cursor`（名称「猫」，原版引擎）随管家分发，`builtin: true` 且 `zip` 为空；第三方替身包以 zip 形式发布（含 `companion.json` + JS 引擎文件 + `preview.png`），安装到 `%LOCALAPPDATA%\JadeCursor\Companions\<id>\`。
 
 当前替身：
-- `cat-cursor` 猫光标（内置）：原版 cat-cursor 引擎，毛线球 / 小老鼠 / 纸团玩具。
-- `little-fairy` 小精灵 v1.1.0（替身库安装包 `little-fairy-companion-v1.1.0.zip`）：源码见 [`companions/little-fairy/`](companions/little-fairy/)（`companion.json` + `fairy.js` + 7 方向立绘图集 `fairy_atlas.png` + `preview.png`）；正常比例银蓝星夜精灵少女，随指针方向切换 7 视角，流光星尾粒子、可配置热点（圆环 / 4 款星芒彗尾 / 4 款仙女棒 + 颜色自定义 / 反差色）、点击释放魔法光点路径动画；`hint: "wand"`、`main: "fairy.js"`、`atlas: "fairy_atlas.png"`（cols 7 / rows 1）。
-
+- `cat-cursor` 猫（内置）：原版 cat-cursor 引擎，毛线球 / 小老鼠 / 纸团玩具。
+- `little-fairy` 小精灵 v2.0.0（替身库安装包 `little-fairy-companion-v2.0.0.zip`，106,364 B）：源码见 [`companions/little-fairy/`](companions/little-fairy/)（`companion.json` + 自包含 `fairy.js` + `preview.png`）；程序化 2.5D 骨架（3D 投影 yaw / 4 翼独立拍动 / 发丝裙摆缎带 Verlet 物理）+ 11 态动作控制器：悬浮待机、飞行转向、施法（点击）、闪耀（右键）、旋转（滚轮）、眩晕、被拖拽、抛落恢复、困倦、星云小睡、唤醒，逐帧无缝插值；渐变羽化翅膀与星夜长裙、流光尾迹与魔法光点路径、热点提示 `wand`。

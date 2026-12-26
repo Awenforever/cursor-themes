@@ -4,7 +4,7 @@
   "companions": [
     {
       "id": "cat-cursor",
-      "name": "猫光标",
+      "name": "猫",
       "version": "1.0.0",
       "summary": "从网页里跳出来的黑猫 · 原版引擎，追着你的鼠标玩",
       "size": 0,
@@ -17,11 +17,11 @@
     {
       "id": "little-fairy",
       "name": "小精灵",
-      "version": "1.1.0",
-      "summary": "银蓝长发与星夜长裙的精灵少女 · 流光尾迹 · 点击释放魔法",
-      "size": 457572,
-      "sha256": "d845b5f0eff4f21f5436cf3016815dfd9bc64aa4347583b3899b5dc1d1b820cf",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/little-fairy-companion-v1.1.0.zip",
+      "version": "2.0.0",
+      "summary": "银蓝星夜精灵少女 · 2.5D 骨架全动画（飞行/施法/拖拽/小睡）",
+      "size": 106364,
+      "sha256": "1c58d640970c9fbea19f2167c926b3ee4a2f13efa5209068b8a2cc0dc4289782",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/little-fairy-companion-v2.0.0.zip",
       "preview": "",
       "engine": "js-fairy",
       "hint": "wand",
