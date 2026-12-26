@@ -1,10 +1,13 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "2.0.0",
-  "summary": "银蓝星夜精灵少女 · 2.5D 骨架全动画（飞行/施法/拖拽/小睡）",
+  "version": "3.0.0",
+  "summary": "银蓝星夜精灵少女 · N2 原画 2.5D 动态骨架（飞行/施法/拖拽/小睡）",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "wand",
+  "atlas": "fairy_atlas.png",
+  "cols": 7,
+  "rows": 1,
   "preview": "preview.png"
 }

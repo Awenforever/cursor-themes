@@ -62,4 +62,4 @@ Windows 11 鼠标光标主题的公开主题库。每套主题 = 17 个光标角
 
 当前替身：
 - `cat-cursor` 猫（内置）：原版 cat-cursor 引擎，毛线球 / 小老鼠 / 纸团玩具。
-- `little-fairy` 小精灵 v2.0.0（替身库安装包 `little-fairy-companion-v2.0.0.zip`，106,364 B）：源码见 [`companions/little-fairy/`](companions/little-fairy/)（`companion.json` + 自包含 `fairy.js` + `preview.png`）；程序化 2.5D 骨架（3D 投影 yaw / 4 翼独立拍动 / 发丝裙摆缎带 Verlet 物理）+ 11 态动作控制器：悬浮待机、飞行转向、施法（点击）、闪耀（右键）、旋转（滚轮）、眩晕、被拖拽、抛落恢复、困倦、星云小睡、唤醒，逐帧无缝插值；渐变羽化翅膀与星夜长裙、流光尾迹与魔法光点路径、热点提示 `wand`。
+- `little-fairy` 小精灵 v3.0.0（替身库安装包 `little-fairy-companion-v3.0.0.zip`，465,016 B）：源码见 [`companions/little-fairy/`](companions/little-fairy/)（`companion.json` + 自包含 `fairy.js` + 7 方向 3D 立绘图集 `fairy_atlas.png` + `preview.png`）；**用户选定的 N2 正常比例银蓝星夜精灵原画**（非替换画风）：7 个真实 3D 渲染视角随朝向无缝切换/交叉淡化，新增 helper opcode 17 网格形变（4 翼拍打/收拢、发丝与裙摆摆动、身体弯曲）+ 眨眼/闭眼、柔和光晕与星屑；保留程序化 2.5D 动作控制器 11 态（悬浮待机/飞行/施法/闪耀/旋转/眩晕/拖拽/抛落/困倦/星云小睡/唤醒）与施法光点路径、星环、Zzz；热点提示 `wand`。

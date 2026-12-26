@@ -164,6 +164,10 @@
     return {
       ctx: ctx, buf: buf, count: function () { return n; },
       sprite: function (idx, cx, cy, w, h, alpha, rot) { put(12); put(idx); put(cx); put(cy); put(w); put(h); put(alpha); put(rot); },
+      warp: function (idx, cx, cy, w, h, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend) {
+        put(17); put(idx); put(cx); put(cy); put(w); put(h); put(alpha); put(rot);
+        put(flap); put(sweep); put(wingOpen); put(sway); put(swayPhase); put(skirt); put(skirtPhase); put(bend);
+      },
       reset: function () { n = 0; stack.length = 0; state = baseState(); ctm = identity(); curX = curY = subX = subY = 0; hasCur = hasSub = false; }
     };
   }
@@ -557,7 +561,7 @@
     var spv = Math.hypot(vx, vy);
     if (spv > maxSp) { vx *= maxSp / spv; vy *= maxSp / spv; spv = maxSp; }
     x += vx * dtc; y += vy * dtc;
-    var mx = 54 * s1, mTop = 56 * s1, mBot = 42 * s1;
+    var mx = 62 * scale, mTop = 66 * scale, mBot = 64 * scale;
     if (x < mx) { x = mx; vx = Math.abs(vx) * 0.35; }
     if (x > WW - mx) { x = WW - mx; vx = -Math.abs(vx) * 0.35; }
     if (y < mTop) { y = mTop; vy = Math.abs(vy) * 0.35; }
@@ -708,694 +712,137 @@
     stepChain(chains.wand1, A.wand1.x, A.wand1.y, 3.6 * s1, grav * 0.55, wind * 0.9, wx, wy, dtc, 0.9);
     stepChain(chains.wand2, A.wand2.x, A.wand2.y, 3.6 * s1, grav * 0.55, wind * 0.9, wx, wy, dtc, 0.9);
   }
-  // ---------------- 2.5D rig geometry ----------------
-  var wingPhase = 0;
-  function pt3(lx, ly, lz, yv) {
-    var a = (yv == null) ? yaw : yv;
-    var s = Math.sin(a), co = Math.cos(a);
-    var px = (lx * co + lz * s) * scale, py = ly * scale;
-    return {
-      x: baseX + px * cosRoll - py * sinRoll,
-      y: baseY + px * sinRoll + py * cosRoll,
-      z: -lx * s + lz * co
-    };
-  }
-  function handTargetsLocal() {
-    var k = Math.sin(time * 15);
-    var curl = P.curl, dangle = P.dangle;
-    return {
-      wand: {
-        x: 15.6 + P.raiseWand * 1.8 + P.spread * 4.4 - curl * 5.4 + dangle * 0.8,
-        y: -8.6 - P.raiseWand * 18.5 - P.raiseFree * 4.0 + curl * 4.2 + dangle * 9.2 + (dangle ? k * 1.1 * dangle : 0) + P.stretch * 3.0,
-        z: 5.2 + P.raiseWand * 4.0 + curl * 1.8 - P.trail * 6.5 + P.stretch * 1.5
-      },
-      free: {
-        x: -15.4 - P.spread * 4.4 + curl * 3.8 - dangle * 0.8,
-        y: -8.6 - P.raiseFree * 18.0 + P.raiseWand * 0.5 + curl * 4.2 + dangle * 9.2 + (dangle ? -k * 1.1 * dangle : 0) + P.stretch * 3.2,
-        z: 3.2 + P.raiseFree * 3.0 + curl * 1.8 - P.trail * 4.7 + P.stretch * 1.0
-      }
-    };
-  }
-  function solveArm(side, tgt) {
-    var S = { x: side * 10.2, y: -24.6, z: 0 };
-    var D = { x: tgt.x - S.x, y: tgt.y - S.y, z: tgt.z - S.z };
-    var d = Math.hypot(D.x, D.y, D.z) || 0.001;
-    var L1 = 10.2, L2 = 9.2;
-    var dc = clamp(d, Math.abs(L1 - L2) + 0.5, L1 + L2 - 0.35);
-    var ux = D.x / d, uy = D.y / d, uz = D.z / d;
-    var H = { x: S.x + ux * dc, y: S.y + uy * dc, z: S.z + uz * dc };
-    var a = (L1 * L1 - L2 * L2 + dc * dc) / (2 * dc);
-    var h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-    var bx = side * 0.85, by = 0.55, bz = 0.35 + P.dangle * 0.5 - (P.raiseWand + P.raiseFree) * 0.25;
-    var dot = bx * ux + by * uy + bz * uz;
-    bx -= ux * dot; by -= uy * dot; bz -= uz * dot;
-    var bl = Math.hypot(bx, by, bz) || 1; bx /= bl; by /= bl; bz /= bl;
-    var E = { x: S.x + ux * a + bx * h, y: S.y + uy * a + by * h, z: S.z + uz * a + bz * h };
-    return { S: S, E: E, H: H };
-  }
-  function legJoints(side, kickPhase) {
-    var tuck = P.tuck, trail = P.trail, spread = P.spread;
-    var kick = Math.sin(kickPhase + (side > 0 ? 0 : 1.7)) * (P.dangle * 3.4) + P.legKick * Math.sin(time * 10 + side);
-    var hip = { x: side * 4.1, y: 2.0, z: 0 };
-    var knee = {
-      x: hip.x + side * (0.9 + spread * 1.7) + kick * 0.22 * P.dangle,
-      y: hip.y + 13.0 * (1 - 0.5 * tuck) - kick * 0.28 * P.dangle,
-      z: 1.6 * P.dangle * Math.sin(kickPhase + side * 1.2) - 3.2 * trail + 5.2 * tuck + (side < 0 ? 0.6 : 0)
-    };
-    var ankle = {
-      x: knee.x + side * (0.25 + spread * 0.8) + kick * 0.35 * P.dangle,
-      y: knee.y + 12.6 * (1 - 0.62 * tuck) + kick * 0.6 * P.dangle * (1 - 0.5 * tuck),
-      z: knee.z - 6.0 * trail + 3.4 * tuck - 1.8 * P.dangle * Math.cos(kickPhase + side) + (side < 0 ? -2.1 : 0)
-    };
-    var toe = { x: ankle.x + side * 0.25, y: ankle.y + 3.2 * (1 - 0.6 * tuck), z: ankle.z + 4.5 - 2.2 * tuck };
-    return [hip, knee, ankle, toe];
-  }
+  // ---------------- N2 Live sprite rig (v3: original N2 normal-proportion artwork) ----------------
+  // 7 true 3D-rendered directional views from the user-selected N2 character (atlas 1820x260, 7 x 260x260).
+  // Frame angles sorted clockwise (0=front, +90=screen-right profile, PI=back, -90=left profile):
+  var N2_FRAMES = [
+    { i: 2, a: 0.52 },   // 3/4 front-right
+    { i: 0, a: 1.48 },   // profile right
+    { i: 6, a: 2.38 },   // 3/4 back-right
+    { i: 5, a: 3.10 },   // back
+    { i: 4, a: 3.85 },   // 3/4 back-left
+    { i: 3, a: 4.72 },   // profile left
+    { i: 1, a: 5.703 }   // 3/4 front-left
+  ];
+  var n2LastYaw = 0, n2LastTime = -1, n2TurnMix = 0, n2TurnDir = 1;
+
   function computeRig() {
-    var hY = yaw + headYaw;
-    var hc = pt3(0, -40, 0);
-    var ht = handTargetsLocal();
-    var aw = solveArm(1, ht.wand);
-    var af = solveArm(-1, ht.free);
-    var wHand = aw.H;
-    var topL = {
-      x: wHand.x + 1.2 + P.raiseWand * 2.2 + P.spread * 1.4 + Math.sin(time * 1.4) * 0.15,
-      y: wHand.y - 25.5 + P.curl * 3.0,
-      z: wHand.z + 1.2 - P.trail * 1.0
-    };
-    var botL = { x: wHand.x + 0.2 - P.raiseWand * 0.5, y: wHand.y + 10.5 - P.curl * 3.0, z: wHand.z - 0.4 };
-    var starL = { x: topL.x + 0.2, y: topL.y + 1.4, z: topL.z + 0.2 };
-    var bowL = { x: topL.x + 0.6, y: topL.y + 4.2, z: topL.z + 0.2 };
-    var legL = legJoints(-1, time * 9);
-    var legR = legJoints(1, time * 9 + 0.6);
-    var cr = Math.cos(yaw), sr = Math.sin(yaw);
-    var rigOut = {
-      head: { x: hc.x, y: hc.y, yawH: hY, cosH: Math.cos(hY), sinH: Math.sin(hY) },
-      armWand: aw, armFree: af,
-      wand: { topL: topL, botL: botL, starL: starL, bowL: bowL, top: pt3(topL.x, topL.y, topL.z), bot: pt3(botL.x, botL.y, botL.z), star: pt3(starL.x, starL.y, starL.z), bow: pt3(bowL.x, bowL.y, bowL.z) },
-      wandStar: pt3(starL.x, starL.y, starL.z),
-      legs: [legL, legR],
-      anchors: {
-        backHair: [pt3(-6.2, -37, -6.2, hY), pt3(-2.2, -36, -7.2, hY), pt3(2.0, -36, -7.2, hY), pt3(6.0, -37, -6.2, hY)],
-        sideL: pt3(-10.2, -41.5, 2.4, hY),
-        sideR: pt3(10.2, -41.5, 2.4, hY),
-        trainL: pt3(-3.6, -4.8, -5.4),
-        trainR: pt3(3.4, -4.8, -5.4),
-        wand1: pt3(bowL.x - 1.3, bowL.y + 1.1, bowL.z),
-        wand2: pt3(bowL.x + 1.3, bowL.y + 1.1, bowL.z)
-      },
-      wingTip: null
-    };
-    // outer right wing tip world (used for trail emission)
-    var wtL = wingLocal(1, false, 34, 17);
-    rigOut.wingTip = pt3(wtL.x, wtL.y, wtL.z);
-    rigOut.wingTipL = pt3(wingLocal(-1, false, 34, 17));
-    _ = cr + sr;
-    return rigOut;
-  }
-  var _ = 0;
-
-  // wing local shape generator: returns local 3D point for wing-plane coords (u outward, v upward)
-  function wingLocal(side, lower, u, v) {
-    var open = clamp(P.wingOpen, 0, 1.2);
-    var sp = P.wingSpeed;
-    var fl = Math.sin(wingPhase + (lower ? 1.05 : 0) + (side < 0 ? 0.18 : 0)) * (0.5 + 0.3 * clamp(sp / 6, 0, 1.4)) * P.wingOpen;
-    if (stateName === 'sleep') fl = Math.sin(time * 0.9 + side) * 0.06;
-    var scO = 0.34 + 0.66 * open;
-    var uu = u * scO, vv = v * scO;
-    var lift = fl * (u / 46) * (lower ? 4.2 : 7.0);
+    var dir = Math.sin(yaw) >= 0 ? 1 : -1;
+    var s = scale;
     return {
-      x: side * (3.8 + uu * 0.98),
-      y: -18.5 - vv * (lower ? 0.66 : 0.84) + lift - (1 - open) * 2.4,
-      z: -5.0 - uu * 0.22 - fl * 0.7
+      head: { x: baseX, y: baseY - 44 * s, yawH: yaw + headYaw, cosH: Math.cos(yaw + headYaw), sinH: Math.sin(yaw + headYaw) },
+      wandStar: { x: baseX + dir * 26 * s, y: baseY - 22 * s },
+      wingTip: { x: baseX + dir * 38 * s, y: baseY - 14 * s },
+      anchors: {
+        backHair: [{ x: baseX, y: baseY - 30 * s, z: 0 }, { x: baseX, y: baseY - 30 * s, z: 0 }, { x: baseX, y: baseY - 30 * s, z: 0 }, { x: baseX, y: baseY - 30 * s, z: 0 }],
+        sideL: { x: baseX, y: baseY - 30 * s }, sideR: { x: baseX, y: baseY - 30 * s },
+        trainL: { x: baseX, y: baseY, z: 0 }, trainR: { x: baseX, y: baseY, z: 0 },
+        wand1: { x: baseX, y: baseY, z: 0 }, wand2: { x: baseX, y: baseY, z: 0 }
+      }
     };
   }
-  var WING_UPPER = [[0, 0], [3, 8], [9, 16], [18, 22], [27, 25], [36, 23], [43, 17], [46, 10], [44, 4], [38, -1], [29, -4], [19, -5], [9, -4], [3, -2]];
-  var WING_LOWER = [[0, 0], [4, 6], [11, 11], [19, 13], [25, 11], [28, 6], [27, 1], [22, -3], [14, -4.5], [6, -3]];
-  function wingWorld(side, lower, u, v) {
-    var l = wingLocal(side, lower, u, v);
-    return pt3(l.x, l.y, l.z);
-  }
-  // ---------------- body part drawing ----------------
-  function skinGrad(p0, p1) {
-    return lin(p0.x, p0.y, p1.x, p1.y, [[0, '#FFF3EC'], [0.5, '#FFE3D6'], [1, '#F5C5B4']]);
-  }
-  function getP(side, arm) { return { S: pt3(arm.S.x, arm.S.y, arm.S.z), E: pt3(arm.E.x, arm.E.y, arm.E.z), H: pt3(arm.H.x, arm.H.y, arm.H.z) }; }
+  function updateChains(dtc, s1) { /* N2 sprite rig uses in-shader mesh warp instead of verlet chains */ }
 
-  function drawWingPart(side, lower) {
-    var outline = lower ? WING_LOWER : WING_UPPER;
-    var pts = [];
-    for (var i = 0; i < outline.length; i++) pts.push(wingWorld(side, lower, outline[i][0], outline[i][1]));
-    var base = wingWorld(side, lower, 0, 0), tip = wingWorld(side, lower, lower ? 18 : 30, lower ? 6 : 12);
-    var grad = lower
-      ? lin(base.x, base.y, tip.x, tip.y, [[0, 'rgba(215,246,255,0.72)'], [0.5, 'rgba(120,222,255,0.56)'], [1, 'rgba(205,168,255,0.52)']])
-      : lin(base.x, base.y, tip.x, tip.y, [[0, 'rgba(240,252,255,0.86)'], [0.3, 'rgba(128,232,255,0.72)'], [0.62, 'rgba(166,170,255,0.66)'], [0.86, 'rgba(232,168,255,0.58)'], [1, 'rgba(255,202,236,0.52)']]);
-    // soft outer glow
-    var cx = (base.x + tip.x) * 0.5, cy = (base.y + tip.y) * 0.5;
-    glow(cx, cy, 32 * scale, '#BFE6FF', 0.12);
-    c.globalAlpha = 1;
-    curvePath(pts, true); c.fillStyle = grad; c.fill();
-    var inner = [];
-    for (i = 0; i < outline.length; i++) inner.push(wingWorld(side, lower, outline[i][0] * 0.7 + 1.2, outline[i][1] * 0.7 + 0.4));
-    curvePath(inner, true); c.fillStyle = 'rgba(255,255,255,0.22)'; c.fill();
-    curvePath(pts, true); c.strokeStyle = 'rgba(245,252,255,0.95)'; c.lineWidth = 0.72 * scale; c.lineJoin = 'round'; c.stroke();
-    var veins = lower ? [[22, 6], [15, 8.8], [8, 6.8]] : [[41, 11], [37, 3], [28, -2.2], [19, 18], [31, 15]];
-    for (i = 0; i < veins.length; i++) {
-      var vp = wingWorld(side, lower, veins[i][0], veins[i][1]);
-      strokePts([base, vp], 'rgba(255,255,255,0.68)', 0.5 * scale, false);
-      var q1 = wingWorld(side, lower, veins[i][0] * 0.55, veins[i][1] * 0.55);
-      var q2 = wingWorld(side, lower, veins[i][0] * 0.55 + (side * 4), veins[i][1] * 0.55 + 4);
-      strokePts([q1, q2], 'rgba(255,255,255,0.38)', 0.36 * scale, false);
-    }
-    var sp = lower ? [[14, 4], [20, 7], [10, 7]] : [[28, 12], [36, 8], [22, 16], [16, 5], [40, 13], [32, 17]];
-    for (i = 0; i < sp.length; i++) {
-      var sw = wingWorld(side, lower, sp[i][0], sp[i][1]);
-      var tw = 0.5 + 0.5 * Math.sin(time * 3.1 + i * 1.7 + side * 0.9);
-      drawSparkle(sw.x, sw.y, (0.85 + 0.5 * tw) * scale, time * 0.25 + i, '#FFFFFF', 0.5 + 0.38 * tw, 0.17);
-    }
+  function drawN2One(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend) {
+    sink.warp(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend);
   }
-
-  function addSkirtPanel(parts, layer, k, phiC, w, topW, hemW, grad, isOuter) {
-    var pts = topW.concat(hemW.slice().reverse());
-    var depth = pt3(Math.sin(phiC) * 10.5, 0, Math.cos(phiC) * 10.5).z + layer * 0.25;
-    // use exact panel depth
-    var pMid = pt3(Math.sin(phiC) * 10.5, 4, Math.cos(phiC) * 10.5);
-    parts.push({
-      z: pMid.z + layer * 0.25, draw: function () {
-        curvePath(pts, true); c.fillStyle = grad; c.fill();
-        if (isOuter && (k % 2 === 0)) { c.fillStyle = 'rgba(190,205,255,0.055)'; c.fill(); }
-        c.strokeStyle = isOuter ? 'rgba(198,214,255,0.26)' : 'rgba(232,238,255,0.2)';
-        c.lineWidth = 0.4 * scale; c.lineJoin = 'round'; c.stroke();
-        if (isOuter) {
-          strokePts(hemW, 'rgba(242,246,255,0.58)', 0.55 * scale, false);
-          // constellation specks + linked lines
-          var pA = null, pB = null;
-          for (var s = 0; s < 3; s++) {
-            var ph = phiC + (s - 1) * 0.2 * w;
-            var u = s === 1 ? 0.72 : (s === 0 ? 0.42 : 0.56);
-            var r = 6.15 + (13.4 - 6.15) * u;
-            var y = -5.4 + (13.0 + 11.0 * 0.45) * u * 0.62 + (s === 1 ? 2.2 : 0.8);
-            var star = pt3(Math.sin(ph) * r, y, Math.cos(ph) * r);
-            var tw = 0.55 + 0.45 * Math.sin(time * 2.6 + k * 1.3 + s * 2.1);
-            if (s === 0) pA = star; else if (s === 1) pB = star;
-            drawSparkle(star.x, star.y, (s === 1 ? 1.18 : 0.82) * scale * (0.78 + 0.28 * tw), time * 0.2 + k + s, '#FFF7D6', 0.42 + 0.45 * tw, 0.17);
-            if (s === 1 && pA) strokePts([pA, star], 'rgba(226,236,255,0.34)', 0.28 * scale, false);
-          }
-          if (pB) strokePts([pB, pt3(Math.sin(phiC + 0.2 * w) * 11.5, 1.5, Math.cos(phiC + 0.2 * w) * 11.5)], 'rgba(226,236,255,0.26)', 0.26 * scale, false);
-        }
-      }
-    });
-    _ = depth;
-  }
-  function addSkirtPanels(parts) {
-    var N = 10;
-    for (var layer = 0; layer < 2; layer++) {
-      for (var k = 0; k < N; k++) {
-        var phiC = (k + (layer ? 0.5 : 0)) / N * TAU;
-        var w = (TAU / N) * (layer ? 0.9 : 1.08);
-        var backness = (1 - Math.cos(phiC)) / 2;
-        var topY = -5.4;
-        var hemBase = layer === 0 ? (11.5 + 23.0 * Math.pow(backness, 1.2)) : (8.8 + 17.0 * Math.pow(backness, 1.18));
-        var rHem = layer === 0 ? (13.4 + 6.4 * backness) : (10.3 + 3.2 * backness);
-        var topW = [], hemW = [];
-        var j;
-        for (j = 0; j < 4; j++) {
-          var ph = phiC - w * 0.5 + w * j / 3;
-          topW.push(pt3(Math.sin(ph) * 6.15, topY, Math.cos(ph) * 6.15));
-        }
-        for (j = 0; j < 5; j++) {
-          var ph2 = phiC - w * 0.5 + w * j / 4;
-          var wob = Math.sin(time * 2.1 + ph2 * 2.4 + layer * 1.1) * 0.85 * (1 - P.curl * 0.55) + Math.sin(time * 1.25 + k) * 0.28;
-          hemW.push(pt3(Math.sin(ph2) * rHem, hemBase + wob - P.curl * 2.2, Math.cos(ph2) * rHem));
-        }
-        var pTop = pt3(Math.sin(phiC) * 6.15, topY, Math.cos(phiC) * 6.15);
-        var pHem = pt3(Math.sin(phiC) * rHem, hemBase, Math.cos(phiC) * rHem);
-        var grad;
-        if (layer === 0) {
-          grad = lin(pTop.x, pTop.y, pHem.x, pHem.y, [[0, '#151b4b'], [0.42, '#2c2f80'], [0.74, 'rgba(86,70,190,0.96)'], [0.92, 'rgba(146,118,236,0.9)'], [1, 'rgba(198,168,255,0.84)']]);
-        } else {
-          grad = lin(pTop.x, pTop.y, pHem.x, pHem.y, [[0, 'rgba(92,120,226,0.5)'], [0.5, 'rgba(142,154,255,0.38)'], [1, 'rgba(232,216,255,0.28)']]);
-        }
-        addSkirtPanel(parts, layer, k, phiC, w, topW, hemW, grad, layer === 0);
-      }
-    }
-  }
-
-  function drawLegPart(side) {
-    var lj = rig.legs[side > 0 ? 1 : 0];
-    var w = [];
-    for (var i = 0; i < lj.length; i++) w.push(pt3(lj[i].x, lj[i].y, lj[i].z));
-    var hip = w[0], knee = w[1], ankle = w[2], toe = w[3];
-    var g1 = skinGrad(hip, knee);
-    drawTaper([hip, knee], [3.5, 2.75], g1, 1, 'rgba(196,126,116,0.38)', 0.28);
-    drawTaper([knee, ankle], [2.75, 1.8], skinGrad(knee, ankle), 1, 'rgba(196,126,116,0.38)', 0.28);
-    drawTaper([ankle, toe], [1.8, 1.15], skinGrad(ankle, toe), 1, 'rgba(196,126,116,0.38)', 0.24);
-    drawCircle(ankle.x, ankle.y, 1.28 * scale, '#FFE7DA', 1);
-    // anklet ring (horizontal circle around ankle)
-    var ringPts = [];
-    for (var a = 0; a <= 10; a++) {
-      var ang = a / 10 * TAU;
-      ringPts.push(pt3(lj[2].x + Math.cos(ang) * 2.05, lj[2].y - 0.6 + Math.sin(ang) * 0.45, lj[2].z + Math.sin(ang) * 2.05));
-    }
-    strokePts(ringPts, 'rgba(220,236,255,0.9)', 0.42 * scale, false);
-    var sp = pt3(lj[2].x + 1.6, lj[2].y - 0.7, lj[2].z + 1.4);
-    drawSparkle(sp.x, sp.y, 1.15 * scale, time * 0.5 + side, '#EAF4FF', 0.95, 0.2);
-  }
-
-  function torsoSide(y, rx, rz, side, yv) {
-    var s = Math.sin(yv), co = Math.cos(yv);
-    var amp = Math.sqrt(rx * rx * co * co + rz * rz * s * s) * scale;
-    var p = pt3(0, y, 0, yv);
-    return { x: p.x + side * amp * cosRoll, y: p.y + side * amp * sinRoll };
-  }
-  function drawTorsoPart(parts) {
-    var torsoZ = pt3(0, -16, 3).z;
-    parts.push({
-      z: torsoZ, draw: function () {
-        var cv = Math.cos(yaw), sv = Math.sin(yaw);
-        var ys = [-27.2, -23.5, -18.5, -12.5, -7.8, -5.2];
-        var rxs = [7.2, 10.0, 9.2, 7.7, 6.7, 6.25];
-        var rzs = [4.8, 5.8, 5.7, 5.0, 4.5, 4.15];
-        var L = [], Rr = [];
-        for (var i = 0; i < ys.length; i++) { L.push(torsoSide(ys[i], rxs[i], rzs[i], -1, yaw)); Rr.push(torsoSide(ys[i], rxs[i], rzs[i], 1, yaw)); }
-        var skinPath = L.concat(Rr.slice().reverse());
-        var pTop = pt3(0, -27, 0), pBot = pt3(0, -5, 0);
-        curvePath(skinPath, true); c.fillStyle = skinGrad(pTop, pBot); c.fill();
-        // neck
-        var nA = pt3(0, -28.5, 0), nB = pt3(0, -35.5, 0);
-        drawTaper([nB, nA], [3.7, 4.2], skinGrad(nB, nA), 1, 'rgba(205,140,130,0.28)', 0.22);
-        // choker ring
-        var ch = [];
-        for (var a = 0; a <= 10; a++) { var ang = a / 10 * TAU; ch.push(pt3(Math.cos(ang) * 4.05, -30.8 + Math.sin(ang) * 0.45, Math.sin(ang) * 3.5, yaw + headYaw)); }
-        strokePts(ch, 'rgba(222,236,255,0.92)', 0.55 * scale, false);
-        var pend = pt3(0, -29.8, 4.0, yaw + headYaw);
-        if (Math.cos(yaw + headYaw) > 0.08) drawSparkle(pend.x, pend.y, 1.3 * scale, time * 0.4, '#FFF7D6', 0.95, 0.2);
-        // bodice overlay
-        var bYs = [-23.8, -18.5, -12.5, -7.8, -5.2], brx = [9.8, 9.2, 7.7, 6.7, 6.25], brz = [5.75, 5.7, 5.0, 4.5, 4.15];
-        var BL = [], BR = [];
-        for (i = 0; i < bYs.length; i++) { BL.push(torsoSide(bYs[i], brx[i], brz[i], -1, yaw)); BR.push(torsoSide(bYs[i], brx[i], brz[i], 1, yaw)); }
-        var bPath = BL.concat(BR.slice().reverse());
-        var bTop = pt3(0, -24, 0);
-        curvePath(bPath, true);
-        c.fillStyle = lin(bTop.x, bTop.y, pBot.x, pBot.y, [[0, '#12173f'], [0.42, '#20276a'], [0.78, '#333b93'], [1, '#1c2158']]);
-        c.fill();
-        c.strokeStyle = 'rgba(130,150,235,0.35)'; c.lineWidth = 0.35 * scale; c.stroke();
-        // front sweetheart cutout + jewel
-        if (cv > 0.06) {
-          var cut = [pt3(-6.5, -25.6, 2.8), pt3(-4.5, -22.6, 5.4), pt3(-1.7, -21.3, 5.9), pt3(0, -22.5, 6.05), pt3(1.7, -21.3, 5.9), pt3(4.5, -22.6, 5.4), pt3(6.5, -25.6, 2.8), pt3(4.2, -27.2, 2.4), pt3(0, -27.8, 2.6), pt3(-4.2, -27.2, 2.4)];
-          curvePath(cut, true); c.fillStyle = skinGrad(pTop, pBot); c.fill();
-          strokePts(cut, 'rgba(205,224,255,0.85)', 0.55 * scale, true);
-          // corset stitching
-          var gem = pt3(0, -21.7, 6.35);
-          strokePts([pt3(-6.4, -18.4, 4.6), pt3(0, -16.2, 5.6), pt3(6.4, -18.4, 4.6)], 'rgba(205,218,255,0.5)', 0.38 * scale, false);
-          strokePts([pt3(0, -20.4, 5.9), pt3(0, -6.4, 4.35)], 'rgba(205,218,255,0.42)', 0.38 * scale, false);
-          strokePts([pt3(-4.4, -19.6, 4.9), pt3(-3.2, -6.8, 4.2)], 'rgba(205,218,255,0.3)', 0.32 * scale, false);
-          strokePts([pt3(4.4, -19.6, 4.9), pt3(3.2, -6.8, 4.2)], 'rgba(205,218,255,0.3)', 0.32 * scale, false);
-          glow(gem.x, gem.y, 8.5 * scale, '#FFF1BE', 0.45);
-          drawSparkle(gem.x, gem.y, 2.6 * scale, 0.1, '#FFF7D6', 0.98, 0.18);
-          drawSparkle(gem.x, gem.y, 1.55 * scale, 0.6, '#FFFFFF', 0.95, 0.18);
-        } else if (cv < -0.06) {
-          // V-back cutout + lacing
-          var vb = [pt3(-6.0, -25.6, -3.2), pt3(6.0, -25.6, -3.2), pt3(2.6, -15.2, -4.8), pt3(0, -12.6, -4.8), pt3(-2.6, -15.2, -4.8)];
-          fillPts(vb, skinGrad(pTop, pBot), 1);
-          strokePts(vb, 'rgba(235,238,255,0.35)', 0.35 * scale, true);
-          for (var j = 0; j < 3; j++) {
-            var yy = -24 + j * 3.0;
-            strokePts([pt3(-3.2, yy, -3.8), pt3(3.2, yy + 1.2, -3.8)], 'rgba(215,225,255,0.6)', 0.38 * scale, false);
-            strokePts([pt3(3.2, yy, -3.8), pt3(-3.2, yy + 1.2, -3.8)], 'rgba(215,225,255,0.45)', 0.34 * scale, false);
-          }
-        }
-        // subtle shoulder/upper body glow
-        if (cv > 0.15) {
-          var hl = pt3(-3.6, -19, 5.2);
-          glow(hl.x, hl.y, 10 * scale, '#9FB4FF', 0.14);
-        }
-        _ = sv;
-      }
-    });
-    // waist belt
-    var beltZ = torsoZ + 0.5;
-    parts.push({
-      z: beltZ, draw: function () {
-        var ring = [];
-        for (var a = 0; a <= 14; a++) { var ang = a / 14 * TAU; ring.push(pt3(Math.sin(ang) * 6.45, -5.55 + Math.sin(ang * 2 + time * 1.4) * 0.25, Math.cos(ang) * 4.35)); }
-        var p0 = pt3(-6.5, -5.5, 0), p1 = pt3(6.5, -5.5, 0);
-        c.globalAlpha = 1;
-        c.beginPath(); c.moveTo(ring[0].x, ring[0].y);
-        for (var i = 1; i < ring.length - 1; i++) c.quadraticCurveTo(ring[i].x, ring[i].y, (ring[i].x + ring[i + 1].x) * 0.5, (ring[i].y + ring[i + 1].y) * 0.5);
-        c.lineTo(ring[ring.length - 1].x, ring[ring.length - 1].y);
-        c.strokeStyle = lin(p0.x, p0.y, p1.x, p1.y, [[0, '#9db8ff'], [0.45, '#f2f7ff'], [1, '#8ea6f5']]);
-        c.lineWidth = 1.15 * scale; c.lineCap = 'round'; c.stroke();
-        if (Math.cos(yaw) > 0.05) {
-          var fr = pt3(0, -5.2, 4.5);
-          drawSparkle(fr.x, fr.y, 1.55 * scale, time * 0.3, '#FFF7D6', 0.96, 0.18);
-        }
-      }
-    });
-  }
-
-  function drawArmPart(side, isWand) {
-    var arm = isWand ? rig.armWand : rig.armFree;
-    var p = getP(side, arm);
-    var S = p.S, E = p.E, H = p.H;
-    var alpha = 1;
-    // sleeve puff (sheer lavender)
-    var sp = pt3(lerp(arm.S.x, arm.E.x, 0.32), lerp(arm.S.y, arm.E.y, 0.32), lerp(arm.S.z, arm.E.z, 0.32));
-    drawEllipse(sp.x, sp.y, 3.2 * scale, 2.6 * scale, roll + side * 0.25, 'rgba(168,150,255,0.5)', 0.95);
-    drawEllipse(sp.x, sp.y - 0.4 * scale, 2.1 * scale, 1.6 * scale, roll, 'rgba(240,236,255,0.36)', 0.9);
-    // skin arm
-    drawTaper([S, E, H], [2.15, 1.62, 1.3], skinGrad(S, H), alpha, 'rgba(200,132,122,0.32)', 0.25);
-    drawCircle(E.x, E.y, 1.22 * scale, '#FFE8DC', 0.98);
-    // wrist bracelet
-    var bp = { x: lerp(E.x, H.x, 0.88), y: lerp(E.y, H.y, 0.88) };
-    c.globalAlpha = 0.95; c.beginPath(); c.arc(bp.x, bp.y, 1.65 * scale, 0, TAU); c.strokeStyle = 'rgba(224,238,255,0.9)'; c.lineWidth = 0.5 * scale; c.stroke(); c.globalAlpha = 1;
-    // hand
-    drawCircle(H.x, H.y, 1.55 * scale, '#FFE6D9', 1);
-    if (isWand) drawCircle(H.x + 0.3 * scale, H.y - 0.3 * scale, 0.75 * scale, 'rgba(255,247,240,0.8)', 0.9);
-    else drawSparkle(bp.x, bp.y, 1.0 * scale, time * 0.4, '#DCEBFF', 0.9, 0.2);
-  }
-
-  function drawBowAt(bw) {
-    c.save(); c.translate(bw.x, bw.y); c.rotate(roll + Math.sin(time * 1.5) * 0.08); c.scale(scale, scale);
-    var g = lin(-5, 0, 5, 0, [[0, '#c9b5ff'], [0.5, '#f2e9ff'], [1, '#b49cff']]);
-    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-4.8, -2.8, -5.4, 2.2, -0.3, 1.2); c.closePath(); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.35; c.stroke();
-    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(4.8, -2.8, 5.4, 2.2, 0.3, 1.2); c.closePath(); c.fillStyle = g; c.fill(); c.stroke();
-    c.beginPath(); c.arc(0, 0.4, 1.25, 0, TAU); c.fillStyle = '#e6dbff'; c.fill(); c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 0.3; c.stroke();
-    c.restore();
-  }
-  function drawWandPart() {
-    var w = rig.wand;
-    var bot = w.bot, top = w.top, star = w.star, bow = w.bow;
-    // staff
-    strokePts([bot, top], 'rgba(54,74,136,0.9)', 2.25 * scale, false);
-    c.globalAlpha = 1; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(bot.x, bot.y); c.lineTo(top.x, top.y);
-    c.strokeStyle = lin(bot.x, bot.y, top.x, top.y, [[0, '#d7e9ff'], [0.45, '#a6c0ff'], [0.8, '#f6fbff'], [1, '#c6d9ff']]);
-    c.lineWidth = 1.05 * scale; c.stroke();
-    // shaft nodes
-    for (var i = 0; i < 2; i++) {
-      var t = i === 0 ? 0.42 : 0.7;
-      var nx = lerp(bot.x, top.x, t), ny = lerp(bot.y, top.y, t);
-      drawSparkle(nx, ny, 1.25 * scale, 0.2 + i * 0.6, '#EAF4FF', 0.9, 0.22);
-    }
-    // crescent
-    c.save(); c.translate(top.x, top.y); c.rotate(roll + Math.sin(time * 1.2) * 0.05 + 0.15); c.scale(scale, scale);
-    c.beginPath(); c.moveTo(0.5, -6.0); c.bezierCurveTo(-6.3, -5.5, -6.6, 4.0, -0.2, 6.0); c.bezierCurveTo(-3.2, 3.4, -3.3, -3.4, 0.5, -6.0); c.closePath();
-    c.fillStyle = lin(-5, -5, 3, 5, [[0, '#ffffff'], [0.45, '#c8dcff'], [0.82, '#9eb6ff'], [1, '#e8f2ff']]);
-    c.fill(); c.strokeStyle = 'rgba(245,250,255,0.92)'; c.lineWidth = 0.55; c.stroke();
-    c.beginPath(); c.moveTo(-1.2, -4.7); c.quadraticCurveTo(-4.7, -1.3, -2.8, 2.9); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.5; c.stroke();
-    c.restore();
-    // glowing star
-    var pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
-    var glowA = 0.35 + 0.18 * pulse + 0.35 * P.raiseWand;
-    glow(star.x, star.y, (10 + 5 * pulse + 8 * P.raiseWand) * scale, '#FFF1BE', glowA);
-    var sr = (3.5 + 0.45 * pulse + 0.8 * P.raiseWand) * scale;
-    drawSparkle(star.x, star.y, sr, time * 0.35 + roll, '#FFF7D6', 0.98, 0.17);
-    drawSparkle(star.x, star.y, sr * 0.6, -time * 0.45 + roll + Math.PI * 0.25, '#FFFFFF', 0.95, 0.17);
-    // bow
-    drawBowAt(bow);
-    // tiny orbiting star bits while casting
-    if (stateName === 'cast') {
-      for (var k = 0; k < 3; k++) {
-        var an = time * 5.5 + k * TAU / 3;
-        var ox = star.x + Math.cos(an) * 7 * scale, oy = star.y + Math.sin(an) * 4.5 * scale;
-        drawSparkle(ox, oy, 1.35 * scale, an, '#FFFFFF', 0.85, 0.18);
-      }
-    }
-  }
-  function drawHairCapPart() {
-    var h = rig.head, cv = h.cosH;
-    c.save(); c.translate(h.x, h.y); c.rotate(roll);
-    var rx = 10.45 * scale * (0.87 + 0.13 * Math.abs(cv)), ry = 11.0 * scale;
-    c.beginPath(); c.ellipse(0, -1.1 * scale, rx, ry, 0, 0, TAU);
-    c.fillStyle = lin(0, -ry, 0, ry, [[0, '#E8F1FF'], [0.34, '#B4CDF8'], [0.7, '#8FA5EA'], [1, '#8078D8']]);
-    c.fill();
-    c.beginPath(); c.ellipse(-rx * 0.24, -ry * 0.4, rx * 0.46, ry * 0.36, -0.4, 0, TAU);
-    c.fillStyle = 'rgba(255,255,255,0.26)'; c.fill();
-    c.strokeStyle = 'rgba(92,108,180,0.45)'; c.lineWidth = 0.5 * scale; c.stroke();
-    // hair flow strands
-    c.strokeStyle = 'rgba(102,122,194,0.48)'; c.lineWidth = 0.38 * scale; c.lineCap = 'round';
-    for (var s = 0; s < 5; s++) {
-      var sx = (s - 2) * 1.9 * scale;
-      c.beginPath(); c.moveTo(sx * 0.35, -ry * 0.92); c.quadraticCurveTo(sx * 1.35, -ry * 0.35, sx * 1.7, ry * 0.55); c.stroke();
+  function drawN2Blink(idx, cx, cy, dw, dh, rot) {
+    // closed eyelids overlay for the two front-ish frames (f1/f2) — frame-normalized eye positions measured from atlas
+    if (blinkAmount <= 0.02) return;
+    var eyes = idx === 2
+      ? [[-0.030, -0.660], [0.066, -0.660]]
+      : [[-0.058, -0.672], [0.058, -0.672]];
+    c.save(); c.translate(cx, cy); c.rotate(rot);
+    var rx = dw * 0.0155, ry = dw * 0.0085;
+    for (var i = 0; i < eyes.length; i++) {
+      var ex = eyes[i][0] * dw * 0.5, ey = eyes[i][1] * dh * 0.5;
+      c.beginPath(); c.ellipse(ex, ey, rx * 1.55, ry * 1.65, 0, 0, TAU);
+      c.fillStyle = 'rgba(255,225,211,0.98)'; c.fill();
+      c.strokeStyle = '#3d3259'; c.lineWidth = Math.max(0.9, dw * 0.0055); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(ex - rx, ey - 0.1 * ry); c.quadraticCurveTo(ex, ey + ry * 1.05, ex + rx, ey - 0.1 * ry); c.stroke();
     }
     c.restore();
   }
-  function drawEar(side, hY, cv, sv) {
-    var depth = pt3(side * 12, -42, 0, hY).z;
-    if (Math.abs(sv) > 0.78 && depth < -1.0) return;
-    var b1 = pt3(side * 8.6, -44.0, 0.8, hY), b2 = pt3(side * 8.1, -39.8, 0.8, hY), tip = pt3(side * 15.0, -46.0, -1.0, hY);
-    var c1 = { x: lerp(b1.x, tip.x, 0.5) + side * 0.4 * scale * cv, y: lerp(b1.y, tip.y, 0.5) - 1.4 * scale };
-    var c2 = { x: lerp(b2.x, tip.x, 0.42), y: lerp(b2.y, tip.y, 0.42) + 1.0 * scale };
-    c.beginPath(); c.moveTo(b1.x, b1.y); c.quadraticCurveTo(c1.x, c1.y, tip.x, tip.y); c.quadraticCurveTo(c2.x, c2.y, b2.x, b2.y); c.closePath();
-    c.fillStyle = lin(b1.x, b1.y, tip.x, tip.y, [[0, '#FFEDE4'], [0.6, '#FFD9CB'], [1, '#F4BBA9']]);
-    c.fill(); c.strokeStyle = 'rgba(210,142,132,0.55)'; c.lineWidth = 0.42 * scale; c.stroke();
-    var i1 = { x: lerp(b1.x, tip.x, 0.25), y: lerp(b1.y, tip.y, 0.25) }, i2 = { x: lerp(b2.x, tip.x, 0.25), y: lerp(b2.y, tip.y, 0.25) }, it = { x: lerp(tip.x, b1.x, 0.28), y: lerp(tip.y, b2.y, 0.28) };
-    c.beginPath(); c.moveTo(i1.x, i1.y); c.lineTo(it.x, it.y); c.lineTo(i2.x, i2.y); c.closePath();
-    c.fillStyle = 'rgba(246,176,164,0.82)'; c.fill();
-  }
-  function drawEye(pe, side, cv, lookX, lookY) {
-    var absCv = Math.abs(cv);
-    var wScale = 0.52 + 0.48 * absCv;
-    var blink = (((time + 1.3) % 3.7) < 0.105 || ((time + 3.1) % 8.9) < 0.085);
-    var lx = pe.x, ly = pe.y;
-    if (stateName === 'dizzy') {
-      c.strokeStyle = '#3b2d63'; c.lineWidth = 0.62 * scale; c.lineCap = 'round';
-      c.beginPath();
-      for (var t = 0; t < 16; t++) {
-        var a = t * 0.55, rr = 0.18 * scale + t * 0.11 * scale;
-        var xx = lx + Math.cos(a) * rr * wScale, yy = ly + Math.sin(a) * rr;
-        if (t === 0) c.moveTo(xx, yy); else c.lineTo(xx, yy);
-      }
-      c.stroke(); return;
-    }
-    var sleepy = P.sleepy;
-    if (sleepy > 0.72 || blink) {
-      c.strokeStyle = '#3c2f61'; c.lineWidth = 0.72 * scale; c.lineCap = 'round';
-      c.beginPath();
-      var y0 = ly + (sleepy > 0.72 ? 0.15 : 0) * scale;
-      c.moveTo(lx - 2.1 * scale * wScale, y0 - 0.15 * scale);
-      c.quadraticCurveTo(lx, y0 + (sleepy > 0.72 ? 0.85 : 0.4) * scale, lx + 2.1 * scale * wScale, y0 - 0.15 * scale);
-      c.stroke();
-      // brow
-      c.strokeStyle = 'rgba(150,166,208,0.8)'; c.lineWidth = 0.45 * scale;
-      c.beginPath(); c.moveTo(lx - 1.8 * scale * wScale, ly - 2.7 * scale); c.quadraticCurveTo(lx, ly - 3.1 * scale, lx + 1.8 * scale * wScale, ly - 2.75 * scale); c.stroke();
-      return;
-    }
-    if (P.happy > 0.62 && stateName !== 'wake') {
-      c.strokeStyle = '#3c2f61'; c.lineWidth = 0.78 * scale; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(lx - 2.25 * scale * wScale, ly + 0.55 * scale);
-      c.quadraticCurveTo(lx, ly - 1.7 * scale, lx + 2.25 * scale * wScale, ly + 0.55 * scale); c.stroke();
-      c.strokeStyle = 'rgba(150,166,208,0.82)'; c.lineWidth = 0.45 * scale;
-      c.beginPath(); c.moveTo(lx - 1.8 * scale * wScale, ly - 2.5 * scale); c.quadraticCurveTo(lx, ly - 3.15 * scale, lx + 1.8 * scale * wScale, ly - 2.55 * scale); c.stroke();
-      return;
-    }
-    var eo = clamp(1 - sleepy * 0.75 + P.surprise * 0.22 + P.yawn * 0.05, 0.18, 1.22);
-    var hw = 2.56 * scale * wScale * (stateName === 'grabbed' || stateName === 'tossed' ? 1.08 : 1);
-    var hh = 3.12 * scale * eo * (stateName === 'grabbed' || stateName === 'tossed' ? 1.12 : 1);
-    var shx = lookX * 0.42 * scale, shy = lookY * 0.38 * scale;
-    // sclera
-    c.save(); c.translate(lx, ly); c.rotate(roll);
-    c.beginPath(); c.ellipse(0, 0, hw * 1.05, hh * 1.04, 0, 0, TAU);
-    c.fillStyle = 'rgba(255,252,255,0.97)'; c.fill();
-    c.beginPath(); c.ellipse(0, 0, hw, hh, 0, 0, TAU); c.clip();
-    // iris
-    var gx = shx, gy = shy;
-    c.beginPath(); c.ellipse(gx, gy + 0.25 * scale, hw * 0.8, hh * 0.9, 0, 0, TAU);
-    c.fillStyle = lin(0, gy - hh, 0, gy + hh, [[0, '#211d4e'], [0.36, '#383f9f'], [0.68, '#5d7cf0'], [0.9, '#9edcff'], [1, '#d8f6ff']]);
-    c.fill();
-    c.beginPath(); c.ellipse(gx, gy + 0.05 * scale, hw * 0.34, hh * 0.42, 0, 0, TAU);
-    c.fillStyle = 'rgba(18,15,44,0.9)'; c.fill();
-    c.beginPath(); c.ellipse(gx, gy - hh * 0.12, hw * 0.5, hh * 0.28, 0, 0, TAU);
-    c.fillStyle = 'rgba(90,120,230,0.45)'; c.fill();
-    c.beginPath(); c.ellipse(gx, gy + hh * 0.5, hw * 0.5, hh * 0.2, 0, 0, TAU);
-    c.fillStyle = 'rgba(194,238,255,0.55)'; c.fill();
-    c.restore();
-    // highlights
-    drawCircle(lx - hw * 0.36 + shx, ly - hh * 0.46 + shy, 0.86 * scale, '#FFFFFF', 1);
-    drawCircle(lx + hw * 0.36 + shx, ly + hh * 0.36 + shy, 0.4 * scale, 'rgba(255,255,255,0.88)', 1);
-    drawCircle(lx - hw * 0.1 + shx, ly + hh * 0.22 + shy, 0.28 * scale, 'rgba(255,255,255,0.65)', 1);
-    // upper lash
-    c.strokeStyle = '#2c234b'; c.lineWidth = 0.95 * scale; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(lx - hw * 1.08, ly - 0.15 * scale);
-    c.quadraticCurveTo(lx - hw * 0.25, ly - hh * 1.26, lx + hw * 1.08, ly - 0.3 * scale); c.stroke();
-    if (side < 0) { c.beginPath(); c.moveTo(lx - hw * 1.08, ly - 0.15 * scale); c.lineTo(lx - hw * 1.3, ly - 0.52 * scale); c.stroke(); }
-    else { c.beginPath(); c.moveTo(lx + hw * 1.08, ly - 0.3 * scale); c.lineTo(lx + hw * 1.3, ly - 0.68 * scale); c.stroke(); }
-    // eyelid crease
-    c.strokeStyle = 'rgba(178,142,150,0.55)'; c.lineWidth = 0.38 * scale;
-    c.beginPath(); c.moveTo(lx - hw * 0.82, ly - hh * 1.32); c.quadraticCurveTo(lx, ly - hh * 1.55, lx + hw * 0.82, ly - hh * 1.32); c.stroke();
-    // brow
-    var by = P.surprise > 0.4 ? -0.35 * scale : 0;
-    c.strokeStyle = 'rgba(150,166,208,0.85)'; c.lineWidth = 0.46 * scale;
-    c.beginPath(); c.moveTo(lx - hw * 0.92, ly - hh * 1.78 + by); c.quadraticCurveTo(lx, ly - hh * 2.05 - 0.3 * scale + by, lx + hw * 0.92, ly - hh * 1.72 + by); c.stroke();
-  }
-  function drawHeadPart() {
-    var h = rig.head, hY = h.yawH, cv = h.cosH, sv = h.sinH;
-    c.save(); c.translate(h.x, h.y); c.rotate(roll);
-    var hw = 10.1 * scale * (0.86 + 0.14 * Math.abs(cv)), hh = 10.9 * scale;
-    c.beginPath(); c.ellipse(0, -0.35 * scale, hw, hh, 0, 0, TAU);
-    c.fillStyle = lin(0, -hh, 0, hh, [[0, '#FFF4ED'], [0.55, '#FFE5D9'], [1, '#F3C4B4']]);
-    c.fill();
-    c.globalAlpha = 0.32; c.beginPath(); c.ellipse(0, 5.1 * scale, hw * 0.74, hh * 0.4, 0, 0, TAU); c.fillStyle = '#EFB2A2'; c.fill(); c.globalAlpha = 1;
-    c.restore();
-    drawEar(-1, hY, cv, sv); drawEar(1, hY, cv, sv);
-    if (cv > -0.2) {
-      for (var es = -1; es <= 1; es += 2) {
-        var eg = pt3(es * 8.5, -40.3, 1.6, hY);
-        drawSparkle(eg.x, eg.y, 1.05 * scale, time * 0.3 + es, '#FFF7D6', 0.9, 0.18);
-      }
-    }
-    if (cv > 0.06) {
-      var lookX = 0, lookY = 0;
-      if (hasPtr) {
-        lookX = clamp((pointerX - rig.head.x) / (130 * scale), -0.55, 0.55);
-        lookY = clamp((pointerY - rig.head.y) / (130 * scale), -0.55, 0.55);
-      }
-      // blush
-      for (var sd = -1; sd <= 1; sd += 2) {
-        var bp = pt3(sd * 6.3, -36.2, 8.3, hY);
-        drawEllipse(bp.x, bp.y, 2.15 * scale * (0.55 + 0.45 * Math.abs(cv)), 1.15 * scale, roll, 'rgba(255,150,178,0.34)', 1);
-      }
-      // eyes
-      var showBoth = Math.abs(sv) < 0.54;
-      if (showBoth) {
-        drawEye(pt3(-4.15, -40.55, 9.1, hY), -1, cv, lookX, lookY);
-        drawEye(pt3(4.15, -40.55, 9.1, hY), 1, cv, lookX, lookY);
-      } else {
-        var nearX = sv > 0 ? -4.15 : 4.15;
-        drawEye(pt3(nearX, -40.55, 9.1, hY), sv > 0 ? -1 : 1, cv * 0.9, lookX, lookY);
-      }
-      // nose
-      var np = pt3(0, -37.3, 10.0, hY);
-      drawEllipse(np.x, np.y, 0.36 * scale, 0.28 * scale, roll, 'rgba(208,136,124,0.55)', 1);
-      // mouth
-      var mp = pt3(0, -34.5, 9.4, hY);
-      var mw = (0.5 + 0.5 * Math.abs(cv)) * scale;
-      var lineC = '#A85A6C';
-      if (stateName === 'sleep' || (P.sleepy > 0.7)) {
-        c.strokeStyle = lineC; c.lineWidth = 0.5 * scale; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(mp.x - 0.7 * mw, mp.y); c.quadraticCurveTo(mp.x, mp.y + 0.35 * scale, mp.x + 0.7 * mw, mp.y); c.stroke();
-      } else if (P.yawn > 0.42) {
-        drawEllipse(mp.x, mp.y + 0.7 * scale, 1.45 * mw, (1.7 + 0.9 * P.yawn) * scale, roll, '#7E3450', 1);
-        drawEllipse(mp.x, mp.y + (1.2 + 0.55 * P.yawn) * scale, 0.85 * mw, 0.55 * scale, roll, '#E58AA0', 0.95);
-        c.strokeStyle = 'rgba(120,50,76,0.9)'; c.lineWidth = 0.45 * scale;
-        c.beginPath(); c.ellipse(mp.x, mp.y + 0.7 * scale, 1.45 * mw, (1.7 + 0.9 * P.yawn) * scale, roll, 0, TAU); c.stroke();
-      } else if (P.surprise > 0.5) {
-        drawEllipse(mp.x, mp.y + 0.25 * scale, 0.85 * mw, 1.1 * scale, roll, '#7E3450', 1);
-        c.strokeStyle = 'rgba(110,44,68,0.8)'; c.lineWidth = 0.35 * scale;
-        c.beginPath(); c.ellipse(mp.x, mp.y + 0.25 * scale, 0.85 * mw, 1.1 * scale, roll, 0, TAU); c.stroke();
-      } else if (P.mouthOpen > 0.24 || P.happy > 0.62) {
-        var mo = clamp(0.35 + P.mouthOpen * 0.9, 0.35, 1.2);
-        drawEllipse(mp.x, mp.y + 0.45 * scale, 1.35 * mw, 1.25 * mo * scale, roll, '#803550', 1);
-        drawEllipse(mp.x, mp.y + (0.85 * mo + 0.1) * scale, 0.78 * mw, 0.45 * mo * scale, roll, '#E78FA4', 0.95);
-        c.strokeStyle = 'rgba(112,44,68,0.85)'; c.lineWidth = 0.4 * scale;
-        c.beginPath(); c.ellipse(mp.x, mp.y + 0.45 * scale, 1.35 * mw, 1.25 * mo * scale, roll, 0, TAU); c.stroke();
-      } else {
-        c.strokeStyle = lineC; c.lineWidth = 0.55 * scale; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(mp.x - 1.0 * mw, mp.y - 0.05 * scale); c.quadraticCurveTo(mp.x, mp.y + 0.85 * scale, mp.x + 1.0 * mw, mp.y - 0.05 * scale); c.stroke();
-      }
-    }
-  }
-  var ox0 = function () { return previewMode ? 0 : Math.round(x - W * 0.5); };
-  var oy0 = function () { return previewMode ? 0 : Math.round(y - H * 0.55); };
 
-  function drawBangsPart() {
-    var hY = rig.head.yawH, cv = rig.head.cosH;
-    if (cv <= 0.05) return;
-    var locks = [
-      { r: [-9.2, -46.8, 0.2], m: [-10.6, -42.4, 5.0], t: [-9.9, -36.0, 6.6], w: [2.3, 2.5, 0.55] },
-      { r: [9.2, -46.8, 0.2], m: [10.6, -42.6, 5.1], t: [10.0, -36.4, 6.7], w: [2.3, 2.5, 0.55] },
-      { r: [-6.0, -48.8, 1.6], m: [-7.6, -44.6, 7.0], t: [-6.7, -37.4, 9.0], w: [2.5, 2.9, 0.6] },
-      { r: [6.0, -48.8, 1.6], m: [7.7, -44.8, 7.2], t: [6.9, -37.8, 9.1], w: [2.5, 2.9, 0.6] },
-      { r: [-3.4, -49.8, 2.4], m: [-4.8, -45.2, 8.0], t: [-4.4, -38.2, 9.7], w: [2.2, 2.6, 0.5] },
-      { r: [3.6, -49.8, 2.4], m: [5.0, -45.4, 8.1], t: [4.5, -38.6, 9.8], w: [2.2, 2.6, 0.5] },
-      { r: [-1.2, -50.4, 3.0], m: [-2.4, -45.6, 8.4], t: [-3.0, -38.8, 10.2], w: [2.4, 3.0, 0.6] },
-      { r: [1.8, -50.4, 3.0], m: [3.1, -45.8, 8.5], t: [2.7, -39.4, 10.3], w: [2.4, 2.9, 0.6] },
-      { r: [0.2, -50.9, 3.2], m: [0.8, -46.4, 8.8], t: [0.2, -41.2, 10.6], w: [1.9, 2.2, 0.45] }
-    ];
-    for (var i = 0; i < locks.length; i++) {
-      var L = locks[i];
-      var p0 = pt3(L.r[0], L.r[1], L.r[2], hY), p1 = pt3(L.m[0], L.m[1], L.m[2], hY), p2 = pt3(L.t[0], L.t[1], L.t[2], hY);
-      var pm = { x: (p1.x + p2.x) * 0.5 + (i % 2 ? 0.3 : -0.3) * scale, y: (p1.y + p2.y) * 0.5 };
-      var grad = lin(p0.x, p0.y, p2.x, p2.y, [[0, '#E6F0FF'], [0.4, '#ADC7F9'], [0.76, '#9AA0F0'], [1, '#8B7BE2']]);
-      drawTaper([p0, p1, pm, p2], L.w, grad, 0.99, 'rgba(82,98,172,0.52)', 0.32);
-      strokePts([p0, p1, pm], 'rgba(255,255,255,0.42)', 0.36 * scale, false, 0.7);
+  var blinkAmount = 0;
+  function drawN2Fairy(ox, oy) {
+    var dtDraw = n2LastTime < 0 ? 0.016 : Math.max(0.001, time - n2LastTime);
+    var yawSpeed = Math.min(40, Math.abs(angleDiff(yaw, n2LastYaw)) / dtDraw);
+    n2LastYaw = yaw; n2LastTime = time;
+    var wantMix = clamp((yawSpeed - 0.7) / 3.0, 0, 1);
+    n2TurnMix += (wantMix - n2TurnMix) * Math.min(1, dtDraw * 12);
+    // blink timer (deterministic-ish, visual life on front views)
+    var bt = ((time + 1.4) % 3.9);
+    var bt2 = ((time + 4.7) % 9.1);
+    blinkAmount = (bt < 0.11 || bt2 < 0.09) ? 1 : 0;
+    if (stateName === 'sleep' || stateName === 'rest') blinkAmount = 1;
+
+    var dsc = scale ? scale : 1.4375;
+    var size = 122 * scale;
+    // posture: breathing / pulse / squash
+    var sy = 1 + 0.018 * Math.sin(time * 2.1) * (1 - 0.55 * P.sleepy);
+    var sx = 1 - (sy - 1) * 0.45;
+    if (stateName === 'cast') { var pulse = 0.03 * P.raiseWand * Math.sin(time * 7.0); sx += pulse; sy += pulse; }
+    else if (stateName === 'wake') { var st = 0.035 * P.stretch; sx += st * 0.45; sy += st; }
+    else if (stateName === 'sleep' || stateName === 'rest') { sy *= 0.96 - 0.02 * (1 - P.sleepy); sx *= 0.99; }
+    else if (stateName === 'grabbed') { sy *= 0.985; sx *= 1.01; }
+    var extraRot = 0;
+    if (stateName === 'cast') extraRot = Math.sin(time * 4.5) * 0.035 * P.raiseWand;
+    else if (stateName === 'twinkle') extraRot = Math.sin(time * 8.5) * 0.06;
+    else if (stateName === 'grabbed') extraRot = Math.sin(grabWobble) * 0.06;
+    else if (stateName === 'tossed') extraRot = Math.sin(stateT * 6.2) * 0.22;
+    else if (stateName === 'sleep' || stateName === 'rest') extraRot = 0.12 + 0.02 * Math.sin(time * 1.2);
+    else if (stateName === 'dizzy') extraRot = Math.sin(time * 8.5) * 0.16;
+    var rot = roll + extraRot;
+
+    // warp parameters: wings flap/fold, hair+skirt sway, body bend
+    var spd = Math.hypot(vx, vy) / dsc;
+    var speedN = clamp(spd / 420, 0, 1.35);
+    var wingAmp = 0.085 * (0.35 + 0.65 * P.wingOpen);
+    if (stateName === 'sleep' || stateName === 'rest') wingAmp *= 0.5;
+    var flap = Math.sin(wingPhase) * wingAmp;
+    var sweepOff = Math.sin(wingPhase + 0.9) * 0.028 * P.wingOpen;
+    var wingOpen = clamp(P.wingOpen, 0, 1.06);
+    var sway = (0.032 + 0.042 * Math.min(1, speedN)) * (1 - 0.45 * P.sleepy);
+    var swayPhase = time * 2.25 + spd * 0.002;
+    var skirtAmp = (0.026 + 0.038 * Math.min(1, speedN)) * (1 - 0.35 * P.sleepy);
+    var skirtPhase = time * 2.75 + 0.8;
+    var bend = clamp(vx / (2400 * dsc), -0.06, 0.06) + 0.018 * Math.sin(time * 1.25);
+    if (stateName === 'grabbed') bend += Math.sin(grabWobble) * 0.03;
+
+    var cx = baseX, cy = baseY - 4 * scale;
+    var sxD = size * sx, syD = size * sy;
+    // directional frame selection
+    var yn = ((yaw % TAU) + TAU) % TAU;
+    var k = 6;
+    for (var i = 0; i < 7; i++) if (yn >= N2_FRAMES[i].a) k = i;
+    var a0 = N2_FRAMES[k].a, nk = (k + 1) % 7;
+    var a1 = N2_FRAMES[nk].a + (nk === 0 ? TAU : 0);
+    var t = clamp((yn - a0) / Math.max(0.0001, a1 - a0), 0, 1);
+    if (n2TurnMix > 0.35) {
+      // seamless sector crossfade while turning/spinning (opaque base + fade-in next view)
+      drawN2One(N2_FRAMES[k].i, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend);
+      var wB = smooth(t) * Math.min(1, n2TurnMix);
+      if (wB > 0.01) drawN2One(N2_FRAMES[nk].i, cx - ox, cy - oy, sxD, syD, wB, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend);
+    } else {
+      var da = Math.abs(angleDiff(yn, a0));
+      var an = a1 >= TAU ? a1 - TAU : a1;
+      var db = Math.abs(angleDiff(yn, an));
+      var idx = da <= db ? N2_FRAMES[k].i : N2_FRAMES[nk].i;
+      drawN2One(idx, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend);
+      if (idx === 1 || idx === 2) drawN2Blink(idx, cx - ox, cy - oy, sxD, syD, rot);
     }
-  }
-  function drawHairpinPart() {
-    var hY = rig.head.yawH, cv = rig.head.cosH;
-    if (cv < -0.3) return;
-    var p = pt3(8.7, -46.5, 6.4, hY);
-    glow(p.x, p.y, 5.5 * scale, '#FFF1BE', 0.35);
-    drawSparkle(p.x, p.y, 2.1 * scale, time * 0.25, '#FFF7D6', 0.98, 0.18);
-    drawSparkle(p.x, p.y, 1.15 * scale, time * 0.25 + 0.6, '#FFFFFF', 0.95, 0.18);
-  }
-  function drawChainPart(pts, widths, stops, alpha, edge) {
-    var n = pts.length;
-    if (n < 2) return;
-    var grad = lin(pts[0].x, pts[0].y, pts[n - 1].x, pts[n - 1].y, stops);
-    drawTaper(pts, widths, grad, alpha, edge, 0.24);
-    strokePts(pts, 'rgba(255,255,255,0.24)', 0.32 * scale, false, 0.75 * alpha);
-  }
-  function drawTrainChain(ch) {
-    drawTaper(ch.pts, ch.widths, lin(ch.pts[0].x, ch.pts[0].y, ch.pts[ch.n - 1].x, ch.pts[ch.n - 1].y, [[0, 'rgba(206,192,255,0.72)'], [0.5, 'rgba(168,160,255,0.52)'], [1, 'rgba(150,160,255,0.22)']]), 1, 'rgba(236,232,255,0.42)', 0.24);
-  }
-  function drawWandRibbon(ch) {
-    drawTaper(ch.pts, ch.widths, lin(ch.pts[0].x, ch.pts[0].y, ch.pts[ch.n - 1].x, ch.pts[ch.n - 1].y, [[0, 'rgba(228,214,255,0.95)'], [0.55, 'rgba(190,168,255,0.85)'], [1, 'rgba(230,196,255,0.5)']]), 1, 'rgba(255,255,255,0.5)', 0.2);
+    // magic glow near wand while casting / twinkling
+    if (stateName === 'cast' || stateName === 'twinkle') {
+      var dir = Math.sin(yaw) >= 0 ? 1 : -1;
+      var wx = cx + dir * 25 * scale, wy = cy - 21 * scale;
+      var pulse2 = 0.5 + 0.5 * Math.sin(time * 8);
+      glow(wx, wy, (11 + 5 * pulse2 + 8 * P.raiseWand) * scale, '#FFF1BE', 0.35 + 0.3 * pulse2);
+    }
   }
 
-  function buildParts(parts) {
-    var hY = rig.head.yawH;
-    // back train ribbons
-    parts.push({ z: rig.anchors.trainL.z - 0.3, draw: function () { drawTrainChain(chains.trainL); } });
-    parts.push({ z: rig.anchors.trainR.z - 0.25, draw: function () { drawTrainChain(chains.trainR); } });
-    // back hair strands
-    for (var i = 0; i < 4; i++) {
-      (function (idx) {
-        var z = rig.anchors.backHair[idx].z + 3.0 + idx * 0.02;
-        parts.push({
-          z: z, draw: function () {
-            drawChainPart(chains.backHair[idx].pts, chains.backHair[idx].widths, [[0, '#E8F1FF'], [0.32, '#B5CEF9'], [0.68, '#9A9EEF'], [1, '#8A78E0']], 0.98, 'rgba(255,255,255,0.32)');
-          }
-        });
-      })(i);
-    }
-    // wings
-    var sides = [-1, 1], lowers = [true, false];
-    for (var si = 0; si < 2; si++) {
-      for (var li = 0; li < 2; li++) {
-        (function (side, lower) {
-          var wc = wingLocal(side, lower, 16, 8);
-          var wp = pt3(wc.x, wc.y, wc.z);
-          var z = wp.z < 0 ? wp.z : Math.min(wp.z * 0.28, 2.8);
-          parts.push({ z: z, draw: function () { drawWingPart(side, lower); } });
-        })(sides[si], lowers[li]);
-      }
-    }
-    addSkirtPanels(parts);
-    // legs
-    for (var ls = 0; ls < 2; ls++) {
-      (function (idx) {
-        var lj = rig.legs[idx];
-        var z = pt3(lj[1].x, lj[1].y, lj[1].z).z + 0.1;
-        parts.push({ z: z, draw: function () { drawLegPart(idx === 1 ? 1 : -1); } });
-      })(ls);
-    }
-    drawTorsoPart(parts);
-    // arms + wand
-    var armFreeZ = pt3(rig.armFree.E.x, rig.armFree.E.y, rig.armFree.E.z).z + 1.0;
-    var armWandZ = pt3(rig.armWand.E.x, rig.armWand.E.y, rig.armWand.E.z).z + 1.1;
-    parts.push({ z: armFreeZ, draw: function () { drawArmPart(-1, false); } });
-    parts.push({ z: armWandZ, draw: function () { drawArmPart(1, true); } });
-    parts.push({ z: armWandZ + 0.35, draw: drawWandPart });
-    parts.push({ z: armWandZ + 0.2, draw: function () { drawWandRibbon(chains.wand1); drawWandRibbon(chains.wand2); } });
-    // head group
-    parts.push({ z: pt3(0, -42, -5, hY).z + 3.6, draw: drawHairCapPart });
-    parts.push({ z: pt3(0, -40, 0, hY).z + 3.6, draw: drawHeadPart });
-    parts.push({ z: pt3(0, -44, 8, hY).z + 3.4, draw: drawBangsPart });
-    parts.push({ z: rig.anchors.sideL.z + 11.5, draw: function () { drawChainPart(chains.sideL.pts, chains.sideL.widths, [[0, '#E8F1FF'], [0.36, '#B4CDF9'], [0.74, '#9B9AEF'], [1, 'rgba(137,116,232,0.94)']], 0.98, 'rgba(255,255,255,0.34)'); } });
-    parts.push({ z: rig.anchors.sideR.z + 11.5, draw: function () { drawChainPart(chains.sideR.pts, chains.sideR.widths, [[0, '#E8F1FF'], [0.36, '#B4CDF9'], [0.74, '#9B9AEF'], [1, 'rgba(137,116,232,0.94)']], 0.98, 'rgba(255,255,255,0.34)'); } });
-    parts.push({ z: pt3(8.7, -46.5, 6.4, hY).z + 3.6, draw: drawHairpinPart });
-  }
+  function wingLocal(side, lower, u, v) { return { x: 0, y: 0, z: 0 }; }
+  function pt3(lx, ly, lz, yv) { return { x: baseX, y: baseY, z: 0 }; }
   // ---------------- FX + frame render + runtime API ----------------
   function drawAuraWorld() {
     var s = scale / 1.4375;
@@ -1592,10 +1039,7 @@
     drawSleepCloud();
     drawAmbientOrbit();
     drawTrailWorld();
-    var parts = [];
-    buildParts(parts);
-    parts.sort(function (a, b) { return a.z - b.z; });
-    for (var i = 0; i < parts.length; i++) parts[i].draw();
+    drawN2Fairy(ox, oy);
     drawSleepBlanket();
     drawCastWorld();
     drawRingsWorld();
