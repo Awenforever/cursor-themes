@@ -1,10 +1,13 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "6.0.0",
-  "summary": "N2 真 3D 网格骨架（椭球/圆柱/裙面/半透明翼/月牙权杖 + 逐像素 Z-buffer 光照，360° 连续转身）",
+  "version": "6.1.0",
+  "summary": "N2 真 3D 贴图版：N2 原画脸部/刘海/翼脉/星夜渐变长裙贴图 + 3D 骨架（360° 转身、11 态、闭眼睡眠）",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "wand",
+  "atlas": "fairy_tex.png",
+  "cols": 1,
+  "rows": 1,
   "preview": "preview.png"
 }

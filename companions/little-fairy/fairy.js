@@ -180,6 +180,11 @@
         put(np);
         for (var i = 0; i < np * 9; i++) put(parts[i]);
       },
+      meshTex: function (tris, flags) {
+        var nt = (tris.length / 30) | 0; if (nt <= 0) return;
+        put(21); put(nt); put(flags || 3);
+        for (var i = 0; i < nt * 30; i++) put(tris[i]);
+      },
       mesh: function (tris, flags) {
         var nt = (tris.length / 21) | 0; if (nt <= 0) return;
         put(20); put(nt); put(flags || 3);
@@ -732,7 +737,7 @@
   // ---------------- N2 3D fairy rig (v6): true 3D mesh -> helper z-buffer rasterizer ----------------
   // Character local space: x right, y up, z forward (toward viewer). Feet at y=0, top ~1.56.
   // Everything is real 3D geometry (ellipsoids / tubes / lathe / wing ribbons / 3D face decals).
-  var V6_UNIT = 66;              // pixels per world unit at scale 1 (multiplied by scale)
+  var V6_UNIT = 72;              // pixels per world unit at scale 1 (multiplied by scale)
   var V6_MIDY = 0.80;            // world y mapped to baseY
   var V6_FOV = 0;
 
@@ -823,6 +828,45 @@
   var ALPHA_ORDER = [];
   var tmpShade = [0, 0, 0];
 
+  // ---- textured 3D geometry staging (opcode 21): per vertex [x,y,z,u,v,r,g,b,a,pad] ----
+  var TEXGEO = new Float32Array(30 * 4000);
+  var TN = 0;
+  function tvert(p, uv, c, a) {
+    if (TN + 10 > TEXGEO.length) return;
+    var o = TN;
+    TEXGEO[o] = p[0]; TEXGEO[o+1] = p[1]; TEXGEO[o+2] = p[2];
+    TEXGEO[o+3] = uv[0]; TEXGEO[o+4] = uv[1];
+    TEXGEO[o+5] = c[0]; TEXGEO[o+6] = c[1]; TEXGEO[o+7] = c[2]; TEXGEO[o+8] = a; TEXGEO[o+9] = 0;
+    TN += 10;
+  }
+  function texTriRaw(p0, p1, p2, uv0, uv1, uv2, c0, c1, c2, a) {
+    tvert(p0, uv0, c0, a); tvert(p1, uv1, c1, a); tvert(p2, uv2, c2, a);
+  }
+  function texLight(nWorld, spec) {
+    var n = m3v(CAM.R, nWorld);
+    var l = CAM.light;
+    var d = n[0]*l[0] + n[1]*l[1] + n[2]*l[2];
+    var dif = d > 0 ? d : 0;
+    var lit = 0.58 + 0.52 * dif + 0.08 * (0.5 + 0.5 * n[1]);
+    if (spec > 0) {
+      var hx = l[0], hy = l[1], hz = l[2] + 1; var hl = Math.sqrt(hx*hx+hy*hy+hz*hz);
+      var sp = (n[0]*hx + n[1]*hy + n[2]*hz) / hl;
+      if (sp > 0) lit += spec * Math.pow(sp, 22) * 0.6;
+    }
+    return Math.min(255, 255 * lit);
+  }
+  function texTriLit(p0, p1, p2, n0, n1, n2, uv0, uv1, uv2, tint, alpha, spec) {
+    var l0 = texLight(n0, spec) / 255, l1 = texLight(n1, spec) / 255, l2 = texLight(n2, spec) / 255;
+    texTriRaw(p0, p1, p2, uv0, uv1, uv2,
+      [Math.min(255, tint[0]*l0), Math.min(255, tint[1]*l0), Math.min(255, tint[2]*l0)],
+      [Math.min(255, tint[0]*l1), Math.min(255, tint[1]*l1), Math.min(255, tint[2]*l1)],
+      [Math.min(255, tint[0]*l2), Math.min(255, tint[1]*l2), Math.min(255, tint[2]*l2)], alpha);
+  }
+  var TEX_OP = new Float32Array(30 * 4000);
+  var TEX_AL = new Float32Array(30 * 4000);
+  var TN_OP = 0, TN_AL = 0;
+  var TEX_ALPHA_ORDER = [];
+
   function emitGeometry() {
     // transform GEO vertices -> screen, light, split opaque/alpha
     SN_OP = 0; SN_AL = 0; ALPHA_ORDER.length = 0;
@@ -868,8 +912,32 @@
         SN_AL = dstA;
       }
     }
-    // submit opaque
+    // ---- textured geometry -> screen ----
+    TN_OP = 0; TN_AL = 0; TEX_ALPHA_ORDER.length = 0;
+    var tnt = (TN / 30) | 0;
+    for (var tt = 0; tt < tnt; tt++) {
+      var tb = tt * 30;
+      var ta = TEXGEO[tb + 8];
+      var isOp = ta >= 254;
+      var tzsum = 0;
+      var tarr = isOp ? TEX_OP : TEX_AL;
+      var tbase = isOp ? TN_OP : TN_AL;
+      if (tbase + 30 > tarr.length) continue;
+      var dd = tbase, oo = tb;
+      for (var kk = 0; kk < 3; kk++) {
+        var xx = TEXGEO[oo], yy = TEXGEO[oo+1], zz = TEXGEO[oo+2];
+        var wx = r00*xx+r01*yy+r02*zz, wy = r10*xx+r11*yy+r12*zz, wz = r20*xx+r21*yy+r22*zz;
+        tarr[dd] = cx + wx * unit; tarr[dd+1] = cy - wy * unit; tarr[dd+2] = wz;
+        tarr[dd+3] = TEXGEO[oo+3]; tarr[dd+4] = TEXGEO[oo+4];
+        tarr[dd+5] = TEXGEO[oo+5]; tarr[dd+6] = TEXGEO[oo+6]; tarr[dd+7] = TEXGEO[oo+7]; tarr[dd+8] = TEXGEO[oo+8]; tarr[dd+9] = 0;
+        tzsum += wz;
+        dd += 10; oo += 10;
+      }
+      if (isOp) TN_OP = dd; else { TEX_ALPHA_ORDER.push([tzsum, TN_AL]); TN_AL = dd; }
+    }
+    // submit opaque (untextured first: clears + writes Z; textured opaque: writes Z)
     if (SN_OP > 0) sink.mesh(SCR_OP.subarray(0, SN_OP), 3);
+    if (TN_OP > 0) sink.meshTex(TEX_OP.subarray(0, TN_OP), 2);
     // sort alpha triangles far -> near, submit one by one as a single stream? helper opcode accepts contiguous list:
     if (ALPHA_ORDER.length > 0) {
       ALPHA_ORDER.sort(function(p, q) { return p[0] - q[0]; });
@@ -881,6 +949,18 @@
         bo += 21;
       }
       sink.mesh(buf, 0);
+    }
+    // submit alpha textured (sorted far -> near)
+    if (TEX_ALPHA_ORDER.length > 0) {
+      TEX_ALPHA_ORDER.sort(function(p, q) { return p[0] - q[0]; });
+      var tbuf = new Float32Array(TEX_ALPHA_ORDER.length * 30);
+      var tbo = 0;
+      for (var ti = 0; ti < TEX_ALPHA_ORDER.length; ti++) {
+        var toff = TEX_ALPHA_ORDER[ti][1];
+        for (var tj = 0; tj < 30; tj++) tbuf[tbo + tj] = TEX_AL[toff + tj];
+        tbo += 30;
+      }
+      sink.meshTex(tbuf, 0);
     }
   }
 
@@ -1164,7 +1244,7 @@
 
   // ---------- main 3D scene ----------
   function buildFairyScene(ox, oy, kp) {
-    GN = 0;
+    GN = 0; TN = 0;
     var ps = kp.ps, t = time;
     var unit = V6_UNIT * scale;
     var cx = baseX - ox, cy = baseY - oy;
@@ -1191,7 +1271,7 @@
     // blink / eyes closed
     var bt = (t + 1.4) % 3.9, bt2 = (t + 4.7) % 9.1;
     v6Blink = (bt < 0.11 || bt2 < 0.09) ? 1 : 0;
-    if (stateName === 'sleep' || stateName === 'rest') v6Blink = 1;
+    if (stateName === 'sleep' || stateName === 'rest' || P.sleepy > 0.72) v6Blink = 1;
     var eyeOpen = 1 - v6Blink;
 
     // head transform: pivot at neck (0,1.13,0), local head yaw extra + nod/tilt
@@ -1226,9 +1306,10 @@
     emitLeg(-1, ps.legKickR, -0.055);
 
     // ===== skirt layers =====
-    function emitSkirt(yTop, rTop, rHemMul, hemExtra, innerAlpha, colA, colB, colC, phaseOff, foldAmp) {
+    function emitSkirt(yTop, rTop, rHemMul, hemExtra, innerAlpha, colA, colB, colC, phaseOff, foldAmp, texU0, texV0, texV1) {
       var seg = 22, nt = 5;
-      var Pg = [], Ng = [], Cg = [];
+      var Pg = [], Ng = [], Cg = [], Fg = [];
+      var isTex = innerAlpha === 255;
       for (var j = 0; j <= nt; j++) {
         var tj = j / nt;
         var rowP = [], rowN = [], rowC = [];
@@ -1237,8 +1318,9 @@
           // theta=0 -> front (+z). hem higher in front, lower in back
           var cosT = Math.cos(th), sinT = Math.sin(th);
           var cfront = 0.5 + 0.5 * cosT;
-          var hemY = 0.33 + 0.085 * cosT + 0.012 * Math.sin(3 * th + 0.5) + hemExtra;
-          var rHem = (0.215 + 0.055 * (1 - cfront)) * rHemMul;
+          var petal = Math.abs(Math.sin(2.5 * th + 0.35));
+          var hemY = 0.335 + 0.080 * cosT + 0.022 * Math.sin(3 * th + 0.5) - 0.038 * petal + hemExtra;
+          var rHem = (0.215 + 0.055 * (1 - cfront)) * rHemMul * (1.0 + 0.055 * petal);
           var fold = 1 + (foldAmp || 0) * Math.sin(6 * th + t * 2.2 + phaseOff) * tj;
           var rr = lerp(rTop, rHem, Math.pow(tj, 0.85)) * fold;
           var yy = lerp(yTop, hemY, Math.pow(tj, 1.15));
@@ -1253,7 +1335,7 @@
           var foldShade = 1 + 0.10 * Math.sin(6 * th + t * 2.2 + phaseOff);
           rowC.push([cc[0] * foldShade, cc[1] * foldShade, cc[2] * foldShade]);
         }
-        Pg.push(rowP); Cg.push(rowC);
+        Pg.push(rowP); Cg.push(rowC); Fg.push(rowC);
       }
       // normals via finite differences on grid
       for (var j2 = 0; j2 <= nt; j2++) {
@@ -1275,31 +1357,99 @@
         var p00 = Pg[j3][i3], p10 = Pg[j3][i3+1], p11 = Pg[j3+1][i3+1], p01 = Pg[j3+1][i3];
         var n00 = Ng[j3][i3], n10 = Ng[j3][i3+1], n11 = Ng[j3+1][i3+1], n01 = Ng[j3+1][i3];
         var c00 = Cg[j3][i3], c10 = Cg[j3][i3+1], c11 = Cg[j3+1][i3+1], c01 = Cg[j3+1][i3];
-        var al = innerAlpha === 255 ? 255 : innerAlpha;
-        tri(p00, p10, p11, n00, n10, n11, c00, c10, c11, al, 0.05);
-        tri(p00, p11, p01, n00, n11, n01, c00, c11, c01, al, 0.05);
+        if (isTex) {
+          // starry fabric tile from atlas (x 0..256, y 512..768)
+          var fu0 = (texU0 + (i3 / seg) * 300) / 1024, fu1 = (texU0 + ((i3 + 1) / seg) * 300) / 1024;
+          var fv0 = (texV0 + (j3 / nt) * (texV1 - texV0)) / 1024, fv1 = (texV0 + ((j3 + 1) / nt) * (texV1 - texV0)) / 1024;
+          var l00 = texLight(n00, 0.05), l10 = texLight(n10, 0.05), l11 = texLight(n11, 0.05), l01 = texLight(n01, 0.05);
+          var foldS0 = 1 + 0.10 * Math.sin(6 * (Math.PI * 2 * i3 / seg) + t * 2.2 + phaseOff);
+          var foldS1 = 1 + 0.10 * Math.sin(6 * (Math.PI * 2 * (i3 + 1) / seg) + t * 2.2 + phaseOff);
+          var skT = colA || [255, 255, 255];
+          var s00 = l00 * foldS0 / 255, s10 = l10 * foldS1 / 255, s11 = l11 * foldS1 / 255, s01 = l01 * foldS0 / 255;
+          var g00 = [Math.min(255, skT[0]*s00), Math.min(255, skT[1]*s00), Math.min(255, skT[2]*s00)];
+          var g10 = [Math.min(255, skT[0]*s10), Math.min(255, skT[1]*s10), Math.min(255, skT[2]*s10)];
+          var g11 = [Math.min(255, skT[0]*s11), Math.min(255, skT[1]*s11), Math.min(255, skT[2]*s11)];
+          var g01 = [Math.min(255, skT[0]*s01), Math.min(255, skT[1]*s01), Math.min(255, skT[2]*s01)];
+          texTriRaw(p00, p10, p11, [fu0, fv0], [fu1, fv0], [fu1, fv1], g00, g10, g11, 255);
+          texTriRaw(p00, p11, p01, [fu0, fv0], [fu1, fv1], [fu0, fv1], g00, g11, g01, 255);
+        } else {
+          var al = innerAlpha;
+          tri(p00, p10, p11, n00, n10, n11, c00, c10, c11, al, 0.05);
+          tri(p00, p11, p01, n00, n11, n01, c00, c11, c01, al, 0.05);
+        }
       }
     }
-    // inner translucent underskirt (slightly longer, lighter lilac)
-    emitSkirt(0.81, 0.083, 0.94, -0.035, 170, [120, 110, 190], [160, 140, 228], [205, 185, 248], 1.3, 0.035);
-    // outer royal-blue skirt
-    emitSkirt(0.82, 0.086, 1.0, 0.0, 255, dressDark, dressMid, dressHem, 0.0, 0.055);
+    // opaque lavender underskirt (longer, visible below the outer starry skirt hem)
+    emitSkirt(0.81, 0.083, 0.97, -0.085, 255, [255, 250, 255], [255, 250, 255], [255, 250, 255], 1.3, 0.035, 712, 640, 820);
+    // outer starry gown skirt (gradient dress tile: navy waist -> lavender hem)
+    emitSkirt(0.82, 0.086, 1.0, 0.0, 255, [255, 255, 255], [255, 255, 255], [255, 255, 255], 0.0, 0.055, 700, 500, 820);
+    // silver trim along outer hem
+    (function hemTrim() {
+      var seg = 24, prev = null;
+      for (var i = 0; i <= seg; i++) {
+        var th = Math.PI * 2 * i / seg;
+        var cosT = Math.cos(th), cfront = 0.5 + 0.5 * cosT;
+        var petal = Math.abs(Math.sin(2.5 * th + 0.35));
+        var hemY = 0.335 + 0.080 * cosT + 0.022 * Math.sin(3 * th + 0.5) - 0.038 * petal;
+        var rHem = (0.215 + 0.055 * (1 - cfront)) * (1.0 + 0.055 * petal) * 1.012;
+        var p = xfP(BODY, [Math.sin(th) * rHem, hemY, cosT * rHem - 0.005]);
+        if (prev) emitTube(null, prev, 0.0042, p, 0.0042, 4, silver, [226, 240, 255], 255, 0.7, false);
+        prev = p;
+      }
+    })();
 
     // ===== back hair + torso =====
     // long back hair volume
-    emitEllipsoid(BODY, [0, 1.0, -0.095], [0.145, 0.34, 0.065], 10, 7, hairT, hairB, 255, 0.15);
-    // back hair trailing tips
+    emitEllipsoid(BODY, [0, 1.0, -0.095], [0.152, 0.35, 0.065], 10, 7, hairT, hairB, 255, 0.15);
+    // back hair trailing tips (thick curls)
     emitTube(BODY, [-0.10, 0.86, -0.075], 0.055, [-0.16, 0.56, -0.09], 0.020, 7, hairB, hairD, 255, 0.1, true);
     emitTube(BODY, [0.10, 0.86, -0.075], 0.055, [0.16, 0.56, -0.09], 0.020, 7, hairB, hairD, 255, 0.1, true);
+    // long flowing back/side hair ribbons (3D locks with highlight streaks)
+    function emitHairLock(pts, widths, topC, botC) {
+      var sw = 0.012 * Math.sin(t * 2.0);
+      var wp = [];
+      for (var i = 0; i < pts.length; i++) {
+        var tt = i / (pts.length - 1);
+        var w = sw * tt * tt;
+        wp.push(xfP(BODY, [pts[i][0] + w, pts[i][1], pts[i][2] + 0.008 * Math.sin(t * 1.7 + i) * tt]));
+      }
+      var side = vcross(vsub(wp[1], wp[0]), [0, 0, 1]);
+      if (vlen(side) < 1e-6) side = [1, 0, 0];
+      side = vnorm(side);
+      var u0 = 560 / 1024, u1 = 688 / 1024;
+      var tint = [252, 252, 255];
+      for (var k = 0; k < pts.length - 1; k++) {
+        var t0 = k / (pts.length - 1), t1 = (k + 1) / (pts.length - 1);
+        var v0 = (512 + t0 * 255) / 1024, v1 = (512 + t1 * 255) / 1024;
+        var w0 = widths[k], w1 = widths[k + 1];
+        var A0 = vadd(wp[k], vmul(side, w0)), B0 = vadd(wp[k], vmul(side, -w0));
+        var A1 = vadd(wp[k+1], vmul(side, w1)), B1 = vadd(wp[k+1], vmul(side, -w1));
+        texTriRaw(A0, A1, B1, [u0, v0], [u0, v1], [u1, v1], tint, tint, tint, 255);
+        texTriRaw(A0, B1, B0, [u0, v0], [u1, v1], [u1, v0], tint, tint, tint, 255);
+      }
+    }
+    for (var hs = -1; hs <= 1; hs += 2) {
+      var w1 = 0.010 * Math.sin(t * 1.9 + hs * 0.4), w2 = 0.016 * Math.sin(t * 2.1 + 0.6 + hs * 0.3), w3 = 0.020 * Math.sin(t * 2.3 + 1.1 + hs * 0.5);
+      emitHairLock([[hs * 0.112, 1.365, -0.035], [hs * 0.160, 1.14, -0.050], [hs * 0.184 + hs * w1, 0.90, -0.056], [hs * 0.172 + hs * w2, 0.66, -0.064], [hs * 0.190 + hs * w3, 0.44, -0.092]], [0.024, 0.040, 0.040, 0.030, 0.010], [186, 202, 238], [88, 106, 196]);
+      emitHairLock([[hs * 0.126, 1.30, -0.012], [hs * 0.150, 1.08, -0.024], [hs * 0.162 + hs * w1 * 0.8, 0.86, -0.030], [hs * 0.148 + hs * w2 * 0.9, 0.66, -0.040], [hs * 0.130 + hs * w3 * 0.8, 0.52, -0.060]], [0.020, 0.030, 0.027, 0.020, 0.006], [198, 212, 242], [98, 118, 204]);
+      emitHairLock([[hs * 0.138, 1.20, 0.022], [hs * 0.170, 1.00, 0.030], [hs * 0.186 + hs * w1, 0.82, 0.018], [hs * 0.200 + hs * w2, 0.66, -0.008]], [0.014, 0.020, 0.016, 0.005], [184, 200, 238], [94, 112, 200]);
+      emitHairLock([[hs * 0.096, 1.35, -0.055], [hs * 0.128, 1.10, -0.080], [hs * 0.140, 0.86, -0.090], [hs * 0.144 + hs * w3, 0.62, -0.100]], [0.028, 0.042, 0.036, 0.010], [164, 182, 228], [74, 90, 178]);
+    }
     // torso skin upper chest / shoulders
     emitEllipsoid(BODY, [0, 1.035, 0], [0.112, 0.070, 0.062], 10, 6, skinT, skinB, 255, 0.05);
     // neck + choker
     emitTube(BODY, [0, 1.09, 0], 0.031, [0, 1.185, 0], 0.029, 8, skinB, skinT, 255, 0.05, false);
     emitTube(BODY, [0, 1.135, 0], 0.034, [0, 1.148, 0], 0.034, 10, [154, 180, 236], [200, 220, 252], 255, 0.45, false);
     emitStar4(xfP(BODY, [0, 1.132, 0.036]), xfD(BODY, [0, 0.1, 1]), 0.020, 0.007, silver, gem, 255, 0.4);
-    // long front side hair strands
-    emitTube(BODY, [0.132, 1.20, 0.015], 0.030, [0.165, 0.82, 0.01], 0.014, 6, hairB, hairD, 255, 0.12, true);
-    emitTube(BODY, [-0.132, 1.20, 0.015], 0.030, [-0.165, 0.82, 0.01], 0.014, 6, hairB, hairD, 255, 0.12, true);
+    // long front side hair strands (3-segment curved locks)
+    for (var fs = -1; fs <= 1; fs += 2) {
+      var swf = 0.018 * Math.sin(t * 2.1 + fs);
+      emitTube(BODY, [fs * 0.140, 1.22, 0.024], 0.016, [fs * 0.172, 1.04, 0.028], 0.013, 6, [194, 208, 240], hairB, 255, 0.12, true);
+      emitTube(BODY, [fs * 0.172, 1.04, 0.028], 0.013, [fs * 0.188 + swf * 0.5, 0.86, 0.016], 0.009, 6, hairB, hairB, 255, 0.12, true);
+      emitTube(BODY, [fs * 0.188 + swf * 0.5, 0.86, 0.016], 0.009, [fs * 0.180 + swf, 0.73, 0.004], 0.003, 6, hairB, hairD, 255, 0.12, true);
+      emitTube(BODY, [fs * 0.128, 1.15, 0.052], 0.013, [fs * 0.152 + swf * 0.4, 0.96, 0.056], 0.010, 5, hairT, hairB, 255, 0.12, true);
+      emitTube(BODY, [fs * 0.152 + swf * 0.4, 0.96, 0.056], 0.010, [fs * 0.160 + swf, 0.83, 0.044], 0.0035, 5, hairB, hairD, 255, 0.12, true);
+    }
     // bodice lathe: build as stacked rings
     var prof = [[0.80, 0.078], [0.86, 0.080], [0.92, 0.100], [0.975, 0.120], [1.02, 0.115], [1.052, 0.100], [1.064, 0.088]];
     (function emitBodice() {
@@ -1330,8 +1480,13 @@
       }
       for (var j2 = 0; j2 < rings - 1; j2++) for (var i2 = 0; i2 < seg; i2++) {
         var i3 = (i2 + 1) % seg;
-        tri(GP[j2][i2], GP[j2][i3], GP[j2+1][i3], nAt(j2, i2), nAt(j2, i3), nAt(j2+1, i3), GC[j2][i2], GC[j2][i3], GC[j2+1][i3], 255, 0.12);
-        tri(GP[j2][i2], GP[j2+1][i3], GP[j2+1][i2], nAt(j2, i2), nAt(j2+1, i3), nAt(j2+1, i2), GC[j2][i2], GC[j2+1][i3], GC[j2+1][i2], 255, 0.12);
+        // starry bodice with tile texture (darker royal tint)
+        var bu0 = (700 + (i2 / seg) * 300) / 1024, bu1 = (700 + (i3 / seg) * 300) / 1024;
+        var bv0 = (500 + (1 - j2 / (rings - 1)) * 78) / 1024, bv1 = (500 + (1 - (j2 + 1) / (rings - 1)) * 78) / 1024;
+        var bn00 = nAt(j2, i2), bn01 = nAt(j2, i3), bn10 = nAt(j2+1, i3), bn11 = nAt(j2+1, i2);
+        var btint = [255, 255, 255];
+        texTriLit(GP[j2][i2], GP[j2][i3], GP[j2+1][i3], bn00, bn01, bn10, [bu0, bv0], [bu1, bv0], [bu1, bv1], btint, 255, 0.30);
+        texTriLit(GP[j2][i2], GP[j2+1][i3], GP[j2+1][i2], bn00, bn10, bn11, [bu0, bv0], [bu1, bv1], [bu0, bv1], btint, 255, 0.30);
       }
       // silver trim top edge
       for (var i4 = 0; i4 < seg; i4++) {
@@ -1352,17 +1507,27 @@
     })();
     // chest star brooch
     emitStar4(xfP(BODY, [0, 0.985, 0.123]), xfD(BODY, [0, 0.1, 1]), 0.032, 0.011, silver, gem, 255, 0.35);
+    (function bodiceTrim() {
+      var sw = 0.0042;
+      var vl = [-0.066, 1.062, 0.062], vb = [0, 0.996, 0.129], vr = [0.066, 1.062, 0.062];
+      emitTube(null, xfP(BODY, vl), sw, xfP(BODY, vb), sw, 5, silver, [236, 244, 255], 255, 0.65, false);
+      emitTube(null, xfP(BODY, vb), sw, xfP(BODY, vr), sw, 5, silver, [236, 244, 255], 255, 0.65, false);
+      emitTube(null, xfP(BODY, [0, 0.972, 0.128]), sw * 0.8, xfP(BODY, [0, 0.828, 0.090]), sw * 0.8, 5, silver, silver, 255, 0.5, false);
+      var wl = [-0.060, 0.952, 0.103], wr = [0.060, 0.952, 0.103], wm = [0, 0.900, 0.113];
+      emitTube(null, xfP(BODY, wl), sw * 0.75, xfP(BODY, wm), sw * 0.75, 5, silver, silver, 255, 0.5, false);
+      emitTube(null, xfP(BODY, wm), sw * 0.75, xfP(BODY, wr), sw * 0.75, 5, silver, silver, 255, 0.5, false);
+    })();
 
     // back dress tails (two long deep-violet panels behind legs)
     function emitTail(side) {
       var pts = [
-        [side * 0.055, 0.80, -0.075],
-        [side * 0.085, 0.62, -0.10 + 0.02 * Math.sin(t * 2.0 + side)],
-        [side * 0.115, 0.40, -0.13 + 0.03 * Math.sin(t * 2.2 + 1 + side)],
-        [side * 0.125, 0.18, -0.15 + 0.03 * Math.sin(t * 2.4 + 2 + side)]
+        [side * 0.060, 0.80, -0.085],
+        [side * 0.095, 0.62, -0.115 + 0.02 * Math.sin(t * 2.0 + side)],
+        [side * 0.140, 0.40, -0.15 + 0.03 * Math.sin(t * 2.2 + 1 + side)],
+        [side * 0.165, 0.14, -0.17 + 0.035 * Math.sin(t * 2.4 + 2 + side)]
       ];
-      var widths = [0.055, 0.070, 0.080, 0.050];
-      emitStrip(BODY, pts, widths, [44, 52, 142], [96, 82, 198], 235, 0.05, [side * 0.35, 0, 0.2], 0);
+      var widths = [0.070, 0.095, 0.110, 0.060];
+      emitStrip(BODY, pts, widths, [56, 66, 170], [128, 110, 232], 255, 0.05, [side * 0.35, 0, 0.2], 0);
     }
     emitTail(1); emitTail(-1);
 
@@ -1371,45 +1536,39 @@
       var root = xfP(BODY, [side * 0.048, 1.085, -0.115]);
       var elev0 = upper ? 0.62 : -0.34;
       var elev = elev0 - fold * (upper ? 0.72 : 0.55) + 0.10 * Math.sin(flap * 0.5);
-      var yawW = side * (0.22 + 0.55 * Math.sin(flap) + fold * 1.45); // flap forward/back in 3D
+      var yawW = side * (0.22 + 0.55 * Math.sin(flap) + fold * 1.45);
       var uDir = vnorm([side * Math.cos(elev), Math.sin(elev), 0]);
-      var R1 = m3mul(m3ry(yawW), m3rz(0));
+      var R1 = m3ry(yawW);
       uDir = m3v(R1, uDir);
-      // perpendicular in wing plane, pick roughly "up" perpendicular to u
       var upRef = [0, 1, 0];
       var vDir = vnorm(vsub(upRef, vmul(uDir, vdot(upRef, uDir))));
       if (vlen(vsub(upRef, vmul(uDir, vdot(upRef, uDir)))) < 1e-4) vDir = [0, 0, 1];
-      var nrm = [0, 0, 1]; // translucent wing: light from camera for consistent glow
-      var stations = 6;
-      var A = [], Bp = [], C = [], N = [];
+      var stations = 7;
+      var A = [], Bp = [];
       for (var i = 0; i <= stations; i++) {
         var tt = i / stations;
-        // center line curves slightly upward at tip
         var cl = vadd(root, vadd(vmul(uDir, len * tt), vmul(vDir, len * 0.12 * tt * tt)));
         var sw = wid * Math.pow(Math.sin(Math.PI * Math.pow(tt, 0.72)), 0.72);
-        if (i === 0) sw = wid * 0.16;
+        if (i === 0) sw = wid * 0.14;
         if (i === stations) sw = 0.004;
-        // z curve backward
         var zc = -0.055 * Math.sin(Math.PI * tt) * (upper ? 1 : 0.7);
         var a = vadd(cl, vmul(vDir, sw)); a = [a[0], a[1], a[2] + zc];
         var b = vadd(cl, vmul(vDir, -sw)); b = [b[0], b[1], b[2] + zc];
         A.push(a); Bp.push(b);
-        var cc = tt < 0.5 ? colMix(cA, cB, tt * 2) : colMix(cB, cC, (tt - 0.5) * 2);
-        C.push(cc);
-        N.push(nrm);
       }
+      // wing texture region in atlas: x 280..840, y 0..480 (px of 1024). Map our strip along the wing diagonal.
+      function wuv(tt, row) {
+        var px = 70 + (510 - 70) * tt; var py = 420 + (60 - 420) * tt;
+        var off = row * 82 * (0.40 + 0.60 * Math.sin(Math.PI * tt));
+        var nx = 0.606, ny = 0.795;
+        return [(280 + px + nx * off) / 1024, (py + ny * off) / 1024];
+      }
+      var tintW = upper ? [250, 250, 255] : [240, 244, 255];
       for (var i2 = 0; i2 < stations; i2++) {
         var t0 = i2 / stations, t1 = (i2 + 1) / stations;
-        var al0 = lerp(alphaBase, alphaBase * 0.62, t0), al1 = lerp(alphaBase, alphaBase * 0.62, t1);
-        // split each quad into 2 tris with slightly different alpha? per-vertex alpha not supported (alpha is per-tri in GEO); use average per tri
-        var aa = (al0 + al1) * 0.5;
-        tri(A[i2], A[i2+1], Bp[i2+1], N[i2], N[i2], N[i2], C[i2], C[i2+1], C[i2+1], aa, 0.15);
-        tri(A[i2], Bp[i2+1], Bp[i2], N[i2], N[i2], N[i2], C[i2], C[i2+1], C[i2], aa, 0.15);
-      }
-      // bright wing edge rim
-      for (var i3 = 0; i3 < stations; i3++) {
-        var rimC = [210, 235, 255];
-        tri(A[i3], A[i3+1], vadd(A[i3+1], vmul(vDir, -0.004)), nrm, nrm, nrm, rimC, rimC, rimC, 210, 0.2);
+        var al = alphaBase;
+        texTriRaw(A[i2], A[i2+1], Bp[i2+1], wuv(t0, 1), wuv(t1, 1), wuv(t1, -1), tintW, tintW, tintW, al);
+        texTriRaw(A[i2], Bp[i2+1], Bp[i2], wuv(t0, 1), wuv(t1, -1), wuv(t0, -1), tintW, tintW, tintW, al);
       }
     }
     var wf = ps.wingFlap;
@@ -1424,11 +1583,12 @@
       emitEllipsoid(null, elbow, [0.026, 0.026, 0.026], 6, 4, skinT, skinT, 255, 0.03);
       emitTube(null, elbow, 0.026, hand, 0.021, 7, skinT, skinB, 255, 0.03, false);
       emitEllipsoid(null, hand, [0.027, 0.028, 0.027], 6, 4, skinT, skinB, 255, 0.03);
-      // off-shoulder puff sleeve band near shoulder
-      var md = vadd(shoulder, vmul(vsub(elbow, shoulder), 0.28));
-      var md2 = vadd(shoulder, vmul(vsub(elbow, shoulder), 0.62));
-      emitTube(null, md, 0.052, md2, 0.044, 8, [58, 72, 170], [86, 100, 208], 255, 0.12, false);
-      emitTube(null, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.24)), 0.055, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.30)), 0.055, 8, silver, silver, 255, 0.4, false);
+      // off-shoulder sheer lilac ribbon band near shoulder (N2: translucent drape, silver edge)
+      var md = vadd(shoulder, vmul(vsub(elbow, shoulder), 0.20));
+      var md2 = vadd(shoulder, vmul(vsub(elbow, shoulder), 0.54));
+      emitTube(null, md, 0.047, md2, 0.040, 8, [234, 228, 255], [170, 162, 242], 255, 0.22, false);
+      emitTube(null, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.17)), 0.050, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.21)), 0.050, 8, silver, silver, 255, 0.45, false);
+      emitTube(null, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.52)), 0.043, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.56)), 0.043, 8, [212, 204, 250], [232, 228, 255], 255, 0.35, false);
       // wrist bracelet
       var wd = vsub(hand, elbow);
       emitTube(null, vadd(hand, vmul(wd, -0.26)), 0.024, vadd(hand, vmul(wd, -0.18)), 0.024, 6, silver, silver, 255, 0.5, false);
@@ -1474,6 +1634,14 @@
       // 4-point star in crescent center
       emitStar4(cM, moonN, 0.058, 0.020, [255, 248, 216], [255, 230, 172], 255, 0.6);
       emitDisc(vadd(cM, [0, 0, 0.006]), moonN, 0.014, 0.014, 8, [130, 200, 255], [210, 240, 255], 255, 0.5);
+      // bow ornament under crescent (two lilac loops + knot)
+      var bowC = vadd(cM, vmul(d, -0.115));
+      var bU = [1, 0, 0], bV = [-d[1], d[0], 0];
+      emitDisc(vadd(bowC, vadd(vmul(bU, -0.040), vmul(bV, -0.012))), moonN, 0.036, 0.020, 10, [196, 164, 250], [150, 126, 232], 255, 0.2, 0, 0, 0.5);
+      emitDisc(vadd(bowC, vadd(vmul(bU, 0.040), vmul(bV, -0.012))), moonN, 0.036, 0.020, 10, [196, 164, 250], [150, 126, 232], 255, 0.2, 0, 0, -0.5);
+      emitDisc(vadd(bowC, [0, 0, 0.012]), moonN, 0.014, 0.016, 8, [120, 196, 255], [220, 240, 255], 255, 0.5);
+      // crystal diamond tip at bottom
+      emitEllipsoid(null, bottom, [0.024, 0.044, 0.024], 6, 5, [236, 246, 255], [148, 176, 236], 255, 0.8);
       // hanging staff ribbons (translucent lilac) from below star
       for (var rbi = 0; rbi < 2; rbi++) {
         var sideR = rbi === 0 ? -1 : 1;
@@ -1498,25 +1666,64 @@
     });
     // head skin
     emitEllipsoid(H, [0, 1.302, 0], [0.124, 0.128, 0.116], 16, 11, skinT, skinB, 255, 0.05);
+    // ---- N2 face/bangs texture shell (3D curved patch on the front of the head) ----
+    function emitFaceShell(uvRect, radiiAdd, alphaV) {
+      var center = [0, 1.300, -0.004];
+      var rx = 0.143 + radiiAdd, ry = 0.156 + radiiAdd, rz = 0.134 + radiiAdd;
+      var nu = 12, nv = 11;
+      var thetaMax = 1.02, phiTop = 1.22, phiBot = -0.95;
+      var GP = [], GU = [], GL = [];
+      for (var iv = 0; iv <= nv; iv++) {
+        var phi = lerp(phiTop, phiBot, iv / nv);
+        var rowP = [], rowU = [], rowL = [];
+        for (var iu = 0; iu <= nu; iu++) {
+          var theta = lerp(-thetaMax, thetaMax, iu / nu);
+          var lp = [Math.sin(theta) * Math.cos(phi), Math.sin(phi), Math.cos(theta) * Math.cos(phi)];
+          // tuck the patch rim under the hair cap so side/back views never show a mask edge
+          var sm01 = function(x) { x = x < 0 ? 0 : (x > 1 ? 1 : x); return x * x * (3 - 2 * x); };
+          var kT = 1 - 0.09 * sm01((Math.abs(theta) / thetaMax - 0.50) / 0.50);
+          var kP = phi > 0 ? (1 - 0.03 * sm01((phi - 0.95) / (phiTop - 0.95))) : (1 - 0.06 * sm01((-phi - 0.70) / (-phiBot - 0.70)));
+          var kk = kT * kP;
+          var loc = [center[0] + lp[0] * rx * kk, center[1] + lp[1] * ry * kk, center[2] + lp[2] * rz * kk];
+          var ln = vnorm([lp[0] / rx, lp[1] / ry, lp[2] / rz]);
+          var wp = xfP(H, loc), wn = vnorm(xfD(H, ln));
+          rowP.push(wp);
+          rowU.push([(uvRect[0] + (iu / nu) * uvRect[2]) / 1024, (uvRect[1] + (iv / nv) * uvRect[3]) / 1024]);
+          rowL.push(wn);
+        }
+        GP.push(rowP); GU.push(rowU); GL.push(rowL);
+      }
+      for (var iv2 = 0; iv2 < nv; iv2++) for (var iu2 = 0; iu2 < nu; iu2++) {
+        var p00 = GP[iv2][iu2], p10 = GP[iv2][iu2+1], p11 = GP[iv2+1][iu2+1], p01 = GP[iv2+1][iu2];
+        var n00 = GL[iv2][iu2], n10 = GL[iv2][iu2+1], n11 = GL[iv2+1][iu2+1], n01 = GL[iv2+1][iu2];
+        var u00 = GU[iv2][iu2], u10 = GU[iv2][iu2+1], u11 = GU[iv2+1][iu2+1], u01 = GU[iv2+1][iu2];
+        // soft directional lighting but keep N2 art bright: 0.88..1.05
+        var c = [246, 246, 250];
+        texTriRaw(p00, p10, p11, u00, u10, u11, c, c, c, alphaV);
+        texTriRaw(p00, p11, p01, u00, u11, u01, c, c, c, alphaV);
+      }
+    }
+    emitFaceShell([0, 0, 276, 304], 0.0, 250);
+    if (eyeOpen <= 0.25 || v6Blink || P.sleepy > 0.72) emitFaceShell([280, 512, 276, 304], 0.0020, 252);
     // elf ears
     function emitEar(side) {
-      var bx = side * 0.118, by = 1.305, bz = 0.0;
-      var tip = [side * 0.178, 1.345, -0.015];
-      var top = [side * 0.128, 1.336, 0.010];
-      var bot = [side * 0.124, 1.284, 0.010];
+      var bx = side * 0.126, by = 1.305, bz = 0.0;
+      var tip = [side * 0.190, 1.350, -0.015];
+      var top = [side * 0.140, 1.339, 0.010];
+      var bot = [side * 0.136, 1.282, 0.010];
       var pB = xfP(H, [bx, by, bz]), pT = xfP(H, tip), pU = xfP(H, top), pD = xfP(H, bot);
       triFlat(pB, pU, pT, skinT, skinT, skinT, 255, 0.04);
       triFlat(pB, pT, pD, skinT, skinT, skinB, 255, 0.04);
       // inner ear pink
-      var ip = xfP(H, [bx + side * 0.005, by, bz + 0.006]);
-      var it = xfP(H, [side * 0.160, 1.338, 0.0]);
-      var iu = xfP(H, [side * 0.130, 1.326, 0.014]);
-      var id = xfP(H, [side * 0.127, 1.294, 0.014]);
+      var ip = xfP(H, [bx + side * 0.006, by, bz + 0.006]);
+      var it = xfP(H, [side * 0.172, 1.342, 0.0]);
+      var iu = xfP(H, [side * 0.143, 1.328, 0.014]);
+      var id = xfP(H, [side * 0.139, 1.293, 0.014]);
       triFlat(ip, iu, it, [245, 190, 195], [245, 190, 195], [245, 190, 195], 255, 0.02);
       triFlat(ip, it, id, [245, 190, 195], [240, 175, 185], [240, 175, 185], 255, 0.02);
       // earring
-      var ep = xfP(H, [side * 0.128, 1.255, 0.015]);
-      emitStar4(ep, [0, 0, 1], 0.017, 0.006, silver, gem, 255, 0.5);
+      var ep = xfP(H, [side * 0.152, 1.252, 0.048]);
+      emitStar4(ep, [0, 0, 1], 0.019, 0.007, silver, gem, 255, 0.5);
     }
     emitEar(1); emitEar(-1);
 
@@ -1566,16 +1773,16 @@
         emitDisc(pt(side * -0.045, -0.012, 0.002), n, 0.009, 0.0045, 8, lash, lash, 255, 0.0, 0, 0, side * 0.65);
       }
     }
-    drawEye(1); drawEye(-1);
+    // eyes come from N2 face texture shell above
     // blush cheeks (soft alpha)
-    (function blush() {
+    if (false) (function blush() {
       var sb = headSurf(0.086, 1.268); var fb = facePoint(sb, 0.002);
       emitDisc(fb.p, fb.n, 0.033, 0.017, 14, [255, 156, 172], [255, 170, 186], 150, 0.0);
       var sb2 = headSurf(-0.086, 1.268); var fb2 = facePoint(sb2, 0.002);
       emitDisc(fb2.p, fb2.n, 0.033, 0.017, 14, [255, 156, 172], [255, 170, 186], 150, 0.0);
     })();
     // nose & mouth
-    (function mouthNose() {
+    if (false) (function mouthNose() {
       var sn = headSurf(0, 1.264); var fn = facePoint(sn, 0.002);
       emitDisc(fn.p, fn.n, 0.004, 0.0025, 6, [236, 196, 188], [236, 196, 188], 140, 0.0);
       var sm = headSurf(0, 1.236); var fm = facePoint(sm, 0.0025);
@@ -1589,7 +1796,7 @@
     })();
 
     // bangs strips (arc across forehead, 5 tapered locks)
-    (function bangs() {
+    if (false) (function bangs() {
       var locks = [
         { x0: -0.100, x1: -0.112, y1: 1.356, w0: 0.032, w1: 0.010, tint: 0 },
         { x0: -0.060, x1: -0.068, y1: 1.366, w0: 0.036, w1: 0.011, tint: 1 },
@@ -1616,33 +1823,34 @@
       }
     })();
     // side locks (front of ears, long to chest)
-    emitTube(H, [0.110, 1.36, 0.040], 0.024, [0.128, 1.17, 0.050], 0.020, 6, hairT, hairB, 255, 0.15, true);
-    emitTube(H, [0.128, 1.17, 0.050], 0.020, [0.138, 0.97, 0.035], 0.009, 6, hairB, hairD, 255, 0.15, true);
-    emitTube(H, [-0.110, 1.36, 0.040], 0.024, [-0.128, 1.17, 0.050], 0.020, 6, hairT, hairB, 255, 0.15, true);
-    emitTube(H, [-0.128, 1.17, 0.050], 0.020, [-0.138, 0.97, 0.035], 0.009, 6, hairB, hairD, 255, 0.15, true);
-    // star hair ornament (left temple, viewer left)
-    var so = xfP(H, [-0.108, 1.392, 0.075]);
-    var snrm = vnorm(xfD(H, [-0.35, 0.25, 1.0]));
-    emitStar4(so, snrm, 0.046, 0.014, [235, 240, 255], [150, 190, 255], 255, 0.6);
-    emitDisc(vadd(so, vmul(snrm, 0.003)), snrm, 0.013, 0.013, 8, [110, 180, 255], [215, 235, 255], 255, 0.5);
+    emitTube(H, [0.130, 1.355, 0.050], 0.025, [0.147, 1.17, 0.054], 0.021, 6, hairT, hairB, 255, 0.15, true);
+    emitTube(H, [0.147, 1.17, 0.054], 0.021, [0.157, 0.97, 0.038], 0.009, 6, hairB, hairD, 255, 0.15, true);
+    emitTube(H, [-0.130, 1.355, 0.050], 0.025, [-0.147, 1.17, 0.054], 0.021, 6, hairT, hairB, 255, 0.15, true);
+    emitTube(H, [-0.147, 1.17, 0.054], 0.021, [-0.157, 0.97, 0.038], 0.009, 6, hairB, hairD, 255, 0.15, true);
+    // hair ornament / star comes from N2 face texture shell
 
     // sparkle stars on outer skirt (world-decals)
     (function skirtStars() {
-      var defs = [[-0.42, 0.45], [0.30, 0.38], [0.62, 0.62], [-0.70, 0.68], [-0.05, 0.72], [0.95, 0.55]];
+      var defs = [[-0.55, 0.36, 0.040], [0.42, 0.32, 0.034], [0.12, 0.48, 0.052], [-0.25, 0.62, 0.032], [0.72, 0.55, 0.038], [-0.82, 0.60, 0.044], [1.15, 0.50, 0.032], [-1.05, 0.42, 0.032], [0.0, 0.80, 0.030], [-0.35, 0.26, 0.028], [0.95, 0.70, 0.028]];
+      function surfPt(th, tj, out) {
+        var cosT = Math.cos(th), cfront = 0.5 + 0.5 * cosT;
+        var petal = Math.abs(Math.sin(2.5 * th + 0.35));
+        var hemY = 0.335 + 0.080 * cosT + 0.022 * Math.sin(3 * th + 0.5) - 0.038 * petal;
+        var rHem = (0.215 + 0.055 * (1 - cfront)) * (1.0 + 0.055 * petal);
+        var fold = 1 + 0.055 * Math.sin(6 * th + t * 2.2) * tj;
+        var rr = lerp(0.086, rHem, Math.pow(tj, 0.85)) * fold * 1.014;
+        var yy = lerp(0.82, hemY, Math.pow(tj, 1.15));
+        return xfP(BODY, [Math.sin(th) * rr, yy, cosT * rr - 0.005]);
+      }
       for (var si = 0; si < defs.length; si++) {
         var th = defs[si][0], tj = defs[si][1];
-        var cosT = Math.cos(th), cfront = 0.5 + 0.5 * cosT;
-        var hemY = 0.33 + 0.085 * cosT + 0.012 * Math.sin(3 * th + 0.5);
-        var rHem = 0.215 + 0.055 * (1 - cfront);
-        var fold = 1 + 0.055 * Math.sin(6 * th + t * 2.2) * tj;
-        var rr = lerp(0.086, rHem, Math.pow(tj, 0.85)) * fold;
-        var yy = lerp(0.82, hemY, Math.pow(tj, 1.15));
-        var p = xfP(BODY, [Math.sin(th) * rr * 1.012, yy, Math.cos(th) * rr * 1.012 - 0.005]);
+        var p2 = surfPt(th, tj, true);
         var n = vnorm(xfD(BODY, [Math.sin(th), 0.28, Math.cos(th)]));
-        var sz = 0.030 + 0.014 * ((si * 37) % 10) / 10;
-        emitStar4(p, n, sz, sz * 0.34, [245, 244, 255], [190, 210, 255], 255, 0.2);
+        var sz = defs[si][2] * 0.58;
+        emitStar4(p2, n, sz, sz * 0.27, [250, 250, 255], [200, 220, 255], 255, 0.25);
       }
     })();
+;
 
     // shadow under feet (soft ellipse on floor, alpha)
     emitDisc([0, 0.0, -0.02], [0, 1, 0], 0.20, 0.075, 16, [20, 26, 60], [20, 26, 60], 90, 0.0);

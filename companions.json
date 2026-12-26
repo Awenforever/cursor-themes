@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "companions": [
     {
       "id": "cat-cursor",
@@ -161,11 +161,11 @@
     {
       "id": "little-fairy",
       "name": "小精灵",
-      "version": "6.0.0",
-      "summary": "N2 真 3D 网格骨架（椭球/圆柱/裙面/半透明翼/月牙权杖 + Z-buffer 光照，360° 连续转身）",
-      "size": 216525,
-      "sha256": "69dbfe84c04338f03785c6f6bfbd1486c4052a3696c2559bed0a9adfcb43435f",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/little-fairy-companion-v6.0.0.zip",
+      "version": "6.1.0",
+      "summary": "N2 真 3D 贴图版：N2 原画脸部/刘海/翼脉/星夜渐变长裙贴图 + 3D 骨架（360° 转身、11 态、闭眼睡眠）",
+      "size": 1064641,
+      "sha256": "087ee273aae759703435c312ad9b2332ed11961eeee9f7a9f69c50136229b636",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/little-fairy-companion-v6.1.0.zip",
       "preview": "",
       "engine": "js-fairy",
       "hint": "wand",
