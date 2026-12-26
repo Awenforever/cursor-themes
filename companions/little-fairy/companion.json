@@ -1,9 +1,13 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "1.0.0",
-  "summary": "带翅膀的小精灵 · 飞过留下一串流光星尾 · 点击仙女棒释放魔法",
+  "version": "1.1.0",
+  "summary": "银蓝长发与星夜长裙的精灵少女 · 流光尾迹 · 点击释放魔法",
   "engine": "js-fairy",
   "main": "fairy.js",
-  "hint": "wand"
+  "hint": "wand",
+  "atlas": "fairy_atlas.png",
+  "cols": 7,
+  "rows": 1,
+  "preview": "preview.png"
 }

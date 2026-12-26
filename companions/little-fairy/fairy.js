@@ -10,6 +10,17 @@
   var trail = [], bursts = [], cast = null, trailMode = 'normal', spawnAcc = 0;
   var stateName = 'idle', evLog = [];
   var castCount = 0;
+  var previewMode = false;
+  var useAtlas = false;
+  var FRAME_ANGLES = [0, 45, 135, 180, 225, 270, 315];
+  function pickFrame(ang) {
+    var best = 0, bestD = 999;
+    for (var i = 0; i < FRAME_ANGLES.length; i++) {
+      var d = Math.abs(((ang - FRAME_ANGLES[i] + 540) % 360) - 180);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function nowIe() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
@@ -152,6 +163,9 @@
     });
     return {
       ctx: ctx, buf: buf, count: function () { return n; },
+      sprite: function (idx, cx, cy, w, h, alpha, rot) {
+        put(12); put(idx); put(cx); put(cy); put(w); put(h); put(alpha); put(rot);
+      },
       reset: function () {
         n = 0; stack.length = 0; state = baseState(); ctm = identity();
         curX = curY = subX = subY = 0; hasCur = hasSub = false;
@@ -620,18 +634,37 @@
     if (draw === false) { updateSim(dt); return 'skip'; }
     updateSim(dt);
     var s0 = scale / 1.438;
-    var ox = Math.round(x - W * 0.5);
-    var oy = Math.round(y - H * 0.55);
+    var ox = previewMode ? 0 : Math.round(x - W * 0.5);
+    var oy = previewMode ? 0 : Math.round(y - H * 0.55);
     var bob = Math.sin(time * 2.3) * 1.9;
     sink.reset();
     drawTrail(ox, oy);
-    c.save();
-    c.translate(x - ox, y - oy + bob * scale);
-    c.rotate(lean);
-    var fx = faceCur >= 0 ? Math.max(0.14, faceCur) : Math.min(-0.14, faceCur);
-    c.scale(fx * scale, scale);
-    drawFairyBody();
-    c.restore();
+    var spd = Math.hypot(vx, vy);
+    var fvx = 0, fvy = 1;
+    if (spd > 25) { fvx = vx; fvy = vy; }
+    else if (hasPtr) { fvx = pointerX - x; fvy = pointerY - y; }
+    var angDeg = Math.atan2(fvy, fvx) * 180 / Math.PI;
+    if (angDeg < 0) angDeg += 360;
+    if (useAtlas) {
+      var scx = x - ox, scy = y - oy + bob * scale;
+      c.save();
+      c.translate(scx, scy);
+      c.globalAlpha = 0.55;
+      fillCircle(0, 0, 34 * scale, 'rgba(170,205,255,0.10)');
+      fillCircle(0, 4 * scale, 21 * scale, 'rgba(200,180,255,0.12)');
+      c.globalAlpha = 1;
+      c.restore();
+      var dH = 100 * scale * (cast ? 1.03 : 1.0);
+      sink.sprite(pickFrame(angDeg), scx, scy, dH, dH, 1.0, lean * 0.5);
+    } else {
+      c.save();
+      c.translate(x - ox, y - oy + bob * scale);
+      c.rotate(lean);
+      var fx = faceCur >= 0 ? Math.max(0.14, faceCur) : Math.min(-0.14, faceCur);
+      c.scale(fx * scale, scale);
+      drawFairyBody();
+      c.restore();
+    }
     drawCast(ox, oy);
     drawBursts(ox, oy);
     var n = sink.count();
@@ -641,6 +674,7 @@
   // ---------------- runtime API ----------------
   function init(opt) {
     opt = opt || {};
+    previewMode = !!opt.preview;
     W = opt.w || 400; H = opt.h || 400;
     WW = opt.bw || W; WH = opt.bh || H;
     if (opt.scale > 0) scale = opt.scale;
@@ -661,6 +695,7 @@
   }
   function setSetting(k, v) {
     if (k === 'trail' && (v === 'short' || v === 'normal' || v === 'long')) trailMode = v;
+    if (k === 'atlas') useAtlas = (String(v) === '1');
   }
   globalThis.__rt = {
     f32buf: sink.buf.buffer,
