@@ -1,8 +1,8 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "4.0.0",
-  "summary": "N2 原画 + 肢体分件形变（抬臂施法/摆腿/拖尾）· 11 态（飞行/施法/拖拽/小睡）",
+  "version": "4.1.0",
+  "summary": "N2 原画 + 肢体/头部形变（抬臂施法/摆腿/点头歪头）· 11 态（飞行/施法/拖拽/小睡）",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "wand",

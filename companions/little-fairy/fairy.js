@@ -815,15 +815,35 @@
     }
     // legs: gentle dangle / kick around the hip pivot
     parts.push(-side * 0.12, 0.62, 0.34, 0.40, -side * 0.10, 0.20, side * kick, 0.0, 0.0);
+    // head: nod / tilt around the neck pivot (soft ROI, keep within 4-part helper limit)
+    if (parts.length / 9 < 4) parts.push.apply(parts, buildHead(idx));
     return parts;
+  }
+  function buildHead(idx) {
+    var side = (idx === 0 || idx === 2 || idx === 6) ? 1 : -1;
+    var ang = 0.016 * Math.sin(time * 1.15 + 0.4);
+    if (stateName === 'fly') ang += 0.020 * Math.sin(time * 2.2) + clamp(-vy / 5200, -0.035, 0.035);
+    else if (stateName === 'cast') ang += -0.050 * P.raiseWand + 0.018 * Math.sin(time * 4.5);
+    else if (stateName === 'twinkle') ang += -0.028 + 0.022 * Math.sin(time * 8.5);
+    else if (stateName === 'twirl') ang += 0.035 * Math.sin(time * 6.5);
+    else if (stateName === 'grabbed') ang += 0.055 * Math.sin(time * 9.5 + grabWobble);
+    else if (stateName === 'tossed') ang += 0.060 * Math.sin(stateT * 7.0);
+    else if (stateName === 'dizzy') ang += 0.070 * Math.sin(time * 7.5);
+    else if (stateName === 'sleep' || stateName === 'rest') ang += 0.050 + 0.014 * Math.sin(time * 1.1);
+    else if (stateName === 'wake') ang += -0.050 * P.stretch;
+    var cu = (idx === 0 || idx === 3) ? -side * 0.12 : -side * 0.06;
+    return [cu, -0.58, 0.30, 0.28, cu, -0.36, ang, 0.0, 0.006 * Math.sin(time * 1.6)];
   }
   function drawN2Blink(idx, cx, cy, dw, dh, rot) {
     // closed eyelids overlay for the two front-ish frames (f1/f2) — frame-normalized eye positions measured from atlas
     if (blinkAmount <= 0.02) return;
+    var hp = buildHead(idx);
     var eyes = idx === 2
       ? [[-0.030, -0.660], [0.066, -0.660]]
       : [[-0.058, -0.672], [0.058, -0.672]];
     c.save(); c.translate(cx, cy); c.rotate(rot);
+    var hpx = hp[4] * dw * 0.5, hpy = hp[5] * dh * 0.5;
+    c.translate(hpx, hpy); c.rotate(hp[6]); c.translate(-hpx, -hpy);
     var rx = dw * 0.0155, ry = dw * 0.0085;
     for (var i = 0; i < eyes.length; i++) {
       var ex = eyes[i][0] * dw * 0.5, ey = eyes[i][1] * dh * 0.5;
