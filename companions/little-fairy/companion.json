@@ -1,13 +1,13 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "4.1.0",
-  "summary": "N2 原画 + 肢体/头部形变（抬臂施法/摆腿/点头歪头）· 11 态（飞行/施法/拖拽/小睡）",
+  "version": "5.0.0",
+  "summary": "N2 原画 真·分层切图骨架（7 视角 × 7 图层：双翼/左右腿/双手/权杖手臂/底图）",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "wand",
-  "atlas": "fairy_atlas.png",
+  "atlas": "fairy_parts.png",
   "cols": 7,
-  "rows": 1,
+  "rows": 7,
   "preview": "preview.png"
 }

@@ -724,19 +724,34 @@
     stepChain(chains.wand1, A.wand1.x, A.wand1.y, 3.6 * s1, grav * 0.55, wind * 0.9, wx, wy, dtc, 0.9);
     stepChain(chains.wand2, A.wand2.x, A.wand2.y, 3.6 * s1, grav * 0.55, wind * 0.9, wx, wy, dtc, 0.9);
   }
-  // ---------------- N2 Live sprite rig (v3: original N2 normal-proportion artwork) ----------------
-  // 7 true 3D-rendered directional views from the user-selected N2 character (atlas 1820x260, 7 x 260x260).
-  // Frame angles sorted clockwise (0=front, +90=screen-right profile, PI=back, -90=left profile):
+  // ---------------- N2 true layered cutout rig (v5) ----------------
+  // Parts atlas: cols=7 views, rows=7 layers [wingL, wingR, legL, legR, freeArm, staffArm, base].
+  // Each layer is a real cut-out texture; animation rotates/translates each layer around its own joint pivot.
   var N2_FRAMES = [
-    { i: 2, a: 0.52 },   // 3/4 front-right
-    { i: 0, a: 1.48 },   // profile right
-    { i: 6, a: 2.38 },   // 3/4 back-right
-    { i: 5, a: 3.10 },   // back
-    { i: 4, a: 3.85 },   // 3/4 back-left
-    { i: 3, a: 4.72 },   // profile left
-    { i: 1, a: 5.703 }   // 3/4 front-left
+    { i: 0, a: 0.52 },
+    { i: 1, a: 1.48 },
+    { i: 2, a: 2.38 },
+    { i: 3, a: 3.10 },
+    { i: 4, a: 3.85 },
+    { i: 5, a: 4.72 },
+    { i: 6, a: 5.703 }
   ];
-  var n2LastYaw = 0, n2LastTime = -1, n2TurnMix = 0, n2TurnDir = 1;
+  // Normalized pivots (u right, v down; cell 260 -> [-1,1]) per atlas frame.
+  var N2_RIG = [
+    { wing: [-0.08, -0.34], leg: [-0.02, 0.15], legSep: 0.03, staff: { p: [0.05, -0.26], tip: [0.46, -0.58], side: 1 }, free: null },
+    { wing: [0.15, -0.30], leg: [-0.02, 0.15], legSep: 0.03, staff: { p: [-0.15, -0.29], tip: [-0.48, -0.63], side: -1 }, free: { p: [0.15, -0.32], side: -1 } },
+    { wing: [-0.17, -0.31], leg: [-0.02, 0.15], legSep: 0.03, staff: { p: [0.12, -0.31], tip: [0.52, -0.58], side: 1 }, free: { p: [-0.20, -0.32], side: 1 } },
+    { wing: [0.12, -0.31], leg: [-0.04, 0.15], legSep: 0.03, staff: { p: [-0.09, -0.29], tip: [-0.35, -0.58], side: -1 }, free: { p: [0.02, -0.29], side: -1 } },
+    { wing: [0.19, -0.31], leg: [-0.02, 0.18], legSep: 0.03, staff: { p: [-0.11, -0.31], tip: [-0.48, -0.60], side: -1 }, free: { p: [0.22, -0.12], side: -1 } },
+    { wing: [0.21, -0.31], leg: [0.0, 0.18], legSep: 0.03, staff: { p: [-0.14, -0.31], tip: [-0.50, -0.60], side: -1 }, free: { p: [0.23, -0.12], side: -1 } },
+    { wing: [-0.23, -0.31], leg: [-0.04, 0.18], legSep: 0.03, staff: { p: [0.14, -0.29], tip: [0.46, -0.56], side: 1 }, free: { p: [-0.27, -0.12], side: 1 } }
+  ];
+  // Map visual angle order to atlas frame id and rig entry (same as N2_FRAMES i order 0..6, angles ascending).
+  var N2_ANG = [0.52, 1.48, 2.38, 3.10, 3.85, 4.72, 5.703];
+  var N2_ORDER = [2, 0, 6, 5, 4, 3, 1];
+  var n2LastYaw = 0, n2LastTime = -1, n2TurnMix = 0;
+  var blinkAmount = 0;
+  var N2_RATIOS = [];
 
   function computeRig() {
     var dir = Math.sin(yaw) >= 0 ? 1 : -1;
@@ -753,97 +768,29 @@
       }
     };
   }
-  function updateChains(dtc, s1) { /* N2 sprite rig uses in-shader mesh warp instead of verlet chains */ }
+  function updateChains(dtc, s1) { /* layered rig: no vertex chains */ }
 
-  function drawN2One(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend, limbs) {
-    sink.warpParts(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend, limbs);
+  function rot2(x, y, a) { var c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
+
+  // Draw one cut-out layer (atlas row) rotated around pivot (normalized frame coords) + translation (du,dv normalized).
+  function drawPart(row, fidx, cx, cy, dw, dh, alpha, rot, pivot, ang, du, dv, offX, offY) {
+    if (!pivot) return;
+    var hw = dw * 0.5, hh = dh * 0.5;
+    var px = pivot[0] * hw, py = pivot[1] * hh;
+    var rp = rot2(px, py, ang);
+    var oxp = px - rp[0] + (du || 0) * hw;
+    var oyp = py - rp[1] + (dv || 0) * hh;
+    var ro = rot2(oxp, oyp, rot);
+    var ncx = cx + ro[0], ncy = cy + ro[1];
+    sink.sprite(row * 7 + fidx, ncx - offX, ncy - offY, dw, dh, alpha, rot + ang);
   }
-  // v4 limb rig: soft puppet-warp parts layered on the N2 artwork (staff arm swings around the shoulder,
-  // free arm counter-swings on front views, legs dangle around the hip). Each part = 9 floats:
-  // [cu,cv, ru,rv, pu,pv, ang, du,dv] in normalized sprite space (u right, v down; -1..1).
-  function buildLimbs(idx) {
-    var side = (idx === 0 || idx === 2 || idx === 6) ? 1 : -1;
-    var lift = 0.018 + 0.010 * Math.sin(time * 1.8);
-    var swing = 0.022 * Math.sin(time * 1.5 + 0.6);
-    var kick = 0.028 * Math.sin(time * 1.4);
-    var freeAmt = (idx === 1 || idx === 2) ? 1 : 0;
-    if (stateName === 'fly') {
-      lift += 0.022 + 0.014 * Math.sin(time * 3.1);
-      swing += 0.055 * Math.sin(time * 2.6) + 0.018;
-      kick += 0.060 * Math.sin(time * 2.4 + 1.1);
-    } else if (stateName === 'cast') {
-      var c = P.raiseWand;
-      lift += c * (0.21 + 0.045 * Math.sin(time * 4.5));
-      swing += 0.075 * c + 0.02 * Math.sin(time * 3.2);
-      kick += 0.035 * Math.sin(time * 2.3) + 0.02 * c;
-    } else if (stateName === 'twinkle') {
-      lift += 0.14 + 0.06 * Math.sin(time * 8.5);
-      swing += 0.10 + 0.05 * Math.sin(time * 7.3);
-      kick += 0.05 * Math.sin(time * 6.2);
-    } else if (stateName === 'twirl') {
-      lift += 0.11 + 0.12 * Math.sin(time * 7.0);
-      swing += 0.10 * Math.sin(time * 7.0 + 1.2);
-      kick += 0.09 * Math.sin(time * 6.0);
-    } else if (stateName === 'grabbed') {
-      lift += 0.06 + 0.10 * Math.sin(grabWobble);
-      swing += 0.17 * Math.sin(time * 10.5 + grabWobble);
-      kick += 0.15 + 0.14 * Math.sin(time * 11.0 + grabWobble * 2.0);
-    } else if (stateName === 'tossed') {
-      lift += 0.09 + 0.12 * Math.sin(stateT * 7.5);
-      swing += 0.14 * Math.sin(stateT * 8.0 + 0.5);
-      kick += 0.14 * Math.sin(stateT * 8.5);
-    } else if (stateName === 'dizzy') {
-      lift += 0.04 + 0.10 * Math.sin(time * 8.5);
-      swing += 0.11 * Math.sin(time * 8.5 + 1.0);
-      kick += 0.09 * Math.sin(time * 7.0);
-    } else if (stateName === 'sleep' || stateName === 'rest') {
-      lift += -0.040 + 0.010 * Math.sin(time * 1.2);
-      swing += 0.010 * Math.sin(time * 1.0);
-      kick += 0.015 * Math.sin(time * 0.9);
-    } else if (stateName === 'wake') {
-      lift += 0.09 * P.stretch + 0.015 * Math.sin(time * 5.0);
-      swing += 0.08 * P.stretch;
-      kick += 0.045 * P.stretch;
-    }
-    var parts = [
-      // staff arm: ROI centred on arm+staff column; pivot at shoulder; lifts inward/up (cast raises wand)
-      side * 0.44, -0.02, 0.50, 0.80, side * 0.10, -0.40, -side * lift, side * 0.012 * lift, -0.03 * lift
-    ];
-    if (freeAmt > 0) {
-      // free arm (front 3/4 views): counter-swing from the opposite shoulder
-      parts.push(-side * 0.40, -0.20, 0.28, 0.40, -side * 0.16, -0.40, side * (swing * 1.15), 0.0, 0.0);
-    }
-    // legs: gentle dangle / kick around the hip pivot
-    parts.push(-side * 0.12, 0.62, 0.34, 0.40, -side * 0.10, 0.20, side * kick, 0.0, 0.0);
-    // head: nod / tilt around the neck pivot (soft ROI, keep within 4-part helper limit)
-    if (parts.length / 9 < 4) parts.push.apply(parts, buildHead(idx));
-    return parts;
-  }
-  function buildHead(idx) {
-    var side = (idx === 0 || idx === 2 || idx === 6) ? 1 : -1;
-    var ang = 0.016 * Math.sin(time * 1.15 + 0.4);
-    if (stateName === 'fly') ang += 0.020 * Math.sin(time * 2.2) + clamp(-vy / 5200, -0.035, 0.035);
-    else if (stateName === 'cast') ang += -0.050 * P.raiseWand + 0.018 * Math.sin(time * 4.5);
-    else if (stateName === 'twinkle') ang += -0.028 + 0.022 * Math.sin(time * 8.5);
-    else if (stateName === 'twirl') ang += 0.035 * Math.sin(time * 6.5);
-    else if (stateName === 'grabbed') ang += 0.055 * Math.sin(time * 9.5 + grabWobble);
-    else if (stateName === 'tossed') ang += 0.060 * Math.sin(stateT * 7.0);
-    else if (stateName === 'dizzy') ang += 0.070 * Math.sin(time * 7.5);
-    else if (stateName === 'sleep' || stateName === 'rest') ang += 0.050 + 0.014 * Math.sin(time * 1.1);
-    else if (stateName === 'wake') ang += -0.050 * P.stretch;
-    var cu = (idx === 0 || idx === 3) ? -side * 0.12 : -side * 0.06;
-    return [cu, -0.58, 0.30, 0.28, cu, -0.36, ang, 0.0, 0.006 * Math.sin(time * 1.6)];
-  }
+
   function drawN2Blink(idx, cx, cy, dw, dh, rot) {
-    // closed eyelids overlay for the two front-ish frames (f1/f2) — frame-normalized eye positions measured from atlas
     if (blinkAmount <= 0.02) return;
-    var hp = buildHead(idx);
     var eyes = idx === 2
       ? [[-0.030, -0.660], [0.066, -0.660]]
       : [[-0.058, -0.672], [0.058, -0.672]];
     c.save(); c.translate(cx, cy); c.rotate(rot);
-    var hpx = hp[4] * dw * 0.5, hpy = hp[5] * dh * 0.5;
-    c.translate(hpx, hpy); c.rotate(hp[6]); c.translate(-hpx, -hpy);
     var rx = dw * 0.0155, ry = dw * 0.0085;
     for (var i = 0; i < eyes.length; i++) {
       var ex = eyes[i][0] * dw * 0.5, ey = eyes[i][1] * dh * 0.5;
@@ -855,14 +802,106 @@
     c.restore();
   }
 
-  var blinkAmount = 0;
+  // Build per-frame layer motion for the current state.
+  function buildRigPose(idx) {
+    var rg = N2_RIG[idx];
+    var wingAmp = 0.035 * Math.sin(time * 2.3 + idx * 0.7);
+    var legA = 0.025 * Math.sin(time * 1.6);
+    var legB = -0.025 * Math.sin(time * 1.6);
+    var freeA = 0.030 * Math.sin(time * 1.5 + 0.5);
+    var staffLift = 0.020 + 0.012 * Math.sin(time * 1.8);
+    var fold = 1 - clamp(P.wingOpen, 0, 1);
+    if (stateName === 'fly') {
+      wingAmp = 0.10 * Math.sin(wingPhase);
+      legA = 0.06 * Math.sin(time * 2.8);
+      legB = -0.06 * Math.sin(time * 2.8 + 0.4);
+      freeA = 0.07 * Math.sin(time * 2.5 + 0.3);
+      staffLift = 0.035 + 0.02 * Math.sin(time * 2.4);
+    } else if (stateName === 'cast') {
+      wingAmp = 0.055 * Math.sin(wingPhase + 0.4) + 0.04 * P.raiseWand;
+      legA = 0.035 * Math.sin(time * 2.3);
+      legB = -0.035 * Math.sin(time * 2.3 + 0.5);
+      freeA = 0.10 * P.raiseWand + 0.03 * Math.sin(time * 3.1);
+      staffLift = 0.21 * P.raiseWand + 0.035 + 0.025 * Math.sin(time * 4.5);
+    } else if (stateName === 'twinkle') {
+      wingAmp = 0.09 + 0.04 * Math.sin(time * 8.5);
+      legA = 0.05 * Math.sin(time * 6.2); legB = -0.05 * Math.sin(time * 6.2);
+      freeA = 0.12 + 0.06 * Math.sin(time * 7.5);
+      staffLift = 0.15 + 0.08 * Math.sin(time * 8.0);
+    } else if (stateName === 'twirl') {
+      wingAmp = 0.07 * Math.sin(time * 9.0);
+      legA = 0.09 * Math.sin(time * 7.0); legB = -0.09 * Math.sin(time * 7.0 + 0.4);
+      freeA = 0.11 * Math.sin(time * 7.5);
+      staffLift = 0.12 + 0.13 * Math.sin(time * 7.0);
+    } else if (stateName === 'grabbed') {
+      wingAmp = 0.10 * Math.sin(time * 15 + grabWobble * 2);
+      legA = 0.10 + 0.18 * Math.sin(time * 12 + grabWobble);
+      legB = -0.08 - 0.18 * Math.sin(time * 12 + grabWobble);
+      freeA = 0.20 * Math.sin(time * 11 + grabWobble);
+      staffLift = 0.08 + 0.11 * Math.sin(grabWobble + time * 5);
+    } else if (stateName === 'tossed') {
+      wingAmp = 0.09 * Math.sin(stateT * 10);
+      legA = 0.16 * Math.sin(stateT * 9); legB = -0.16 * Math.sin(stateT * 9 + 0.5);
+      freeA = 0.16 * Math.sin(stateT * 8.5);
+      staffLift = 0.11 + 0.14 * Math.sin(stateT * 7.5);
+    } else if (stateName === 'dizzy') {
+      wingAmp = 0.045 * Math.sin(time * 8.5);
+      legA = 0.08 * Math.sin(time * 7.0); legB = -0.08 * Math.sin(time * 7.0 + 0.5);
+      freeA = 0.10 * Math.sin(time * 8.0);
+      staffLift = 0.05 + 0.10 * Math.sin(time * 8.0);
+    } else if (stateName === 'sleep' || stateName === 'rest') {
+      wingAmp = 0.012 * Math.sin(time * 1.2);
+      legA = 0.03; legB = 0.02;
+      freeA = 0.012 * Math.sin(time * 1.0);
+      staffLift = -0.04 + 0.012 * Math.sin(time * 1.2);
+      fold = Math.max(fold, 0.72);
+    } else if (stateName === 'wake') {
+      wingAmp = 0.05 * P.stretch + 0.03 * Math.sin(time * 5);
+      legA = 0.05 * P.stretch; legB = -0.04 * P.stretch;
+      freeA = 0.07 * P.stretch;
+      staffLift = 0.09 * P.stretch + 0.02 * Math.sin(time * 5);
+    }
+    fold = clamp(fold, 0, 1);
+    var wingBase = (rg.wing[0] >= 0 ? -1 : 1); // not used for angle; wing fold pushes down
+    // folded wings rotate downward: left wing -> negative, right wing -> positive (by side of pivot vs center)
+    var sideW = rg.wing[0] < 0 ? -1 : 1;
+    var wingL = sideW < 0 ? (wingAmp - fold * 0.42) : 0;
+    var wingR = sideW > 0 ? (-wingAmp + fold * 0.42) : 0;
+    // If frame has both sides? current atlas frames have one visible wing cluster; side handled above.
+    var staffSide = rg.staff.side;
+    // right-side arm outward/up = negative rotation; left-side = positive
+    var staffAng = -staffSide * staffLift;
+    var freeAng = rg.free ? (rg.free.side * freeA) : 0;
+    return {
+      wingL: wingL, wingR: wingR,
+      legL: legA, legR: legB,
+      free: freeAng, staff: staffAng,
+      staffTip: rg.staff.tip, staffPivot: rg.staff.p
+    };
+  }
+
+  function drawN2RigFrame(fidx, cx, cy, dw, dh, alpha, rot, pose, offX, offY) {
+    var rg = N2_RIG[fidx];
+    // 1) wings behind
+    drawPart(0, fidx, cx, cy, dw, dh, alpha, rot, rg.wing, pose.wingL, 0, 0, offX, offY);
+    drawPart(1, fidx, cx, cy, dw, dh, alpha, rot, rg.wing, pose.wingR, 0, 0, offX, offY);
+    // 2) legs (behind skirt)
+    drawPart(2, fidx, cx, cy, dw, dh, alpha, rot, rg.leg, pose.legL, -rg.legSep, 0, offX, offY);
+    drawPart(3, fidx, cx, cy, dw, dh, alpha, rot, rg.leg, pose.legR, rg.legSep, 0, offX, offY);
+    // 3) base (body + dress + head)
+    sink.sprite(6 * 7 + fidx, cx - offX, cy - offY, dw, dh, alpha, rot);
+    // 4) eyelids on base, then front arms/staff
+    if (alpha > 0.98) drawN2Blink(fidx, cx - offX, cy - offY, dw, dh, rot);
+    if (rg.free) drawPart(4, fidx, cx, cy, dw, dh, alpha, rot, rg.free.p, pose.free, 0, 0, offX, offY);
+    drawPart(5, fidx, cx, cy, dw, dh, alpha, rot, rg.staff.p, pose.staff, 0, 0, offX, offY);
+  }
+
   function drawN2Fairy(ox, oy) {
     var dtDraw = n2LastTime < 0 ? 0.016 : Math.max(0.001, time - n2LastTime);
     var yawSpeed = Math.min(40, Math.abs(angleDiff(yaw, n2LastYaw)) / dtDraw);
     n2LastYaw = yaw; n2LastTime = time;
     var wantMix = clamp((yawSpeed - 0.7) / 3.0, 0, 1);
     n2TurnMix += (wantMix - n2TurnMix) * Math.min(1, dtDraw * 12);
-    // blink timer (deterministic-ish, visual life on front views)
     var bt = ((time + 1.4) % 3.9);
     var bt2 = ((time + 4.7) % 9.1);
     blinkAmount = (bt < 0.11 || bt2 < 0.09) ? 1 : 0;
@@ -870,7 +909,6 @@
 
     var dsc = scale ? scale : 1.4375;
     var size = 122 * scale;
-    // posture: breathing / pulse / squash
     var sy = 1 + 0.018 * Math.sin(time * 2.1) * (1 - 0.55 * P.sleepy);
     var sx = 1 - (sy - 1) * 0.45;
     if (stateName === 'cast') { var pulse = 0.03 * P.raiseWand * Math.sin(time * 7.0); sx += pulse; sy += pulse; }
@@ -886,48 +924,36 @@
     else if (stateName === 'dizzy') extraRot = Math.sin(time * 8.5) * 0.16;
     var rot = roll + extraRot;
 
-    // warp parameters: wings flap/fold, hair+skirt sway, body bend
-    var spd = Math.hypot(vx, vy) / dsc;
-    var speedN = clamp(spd / 420, 0, 1.35);
-    var wingAmp = 0.085 * (0.35 + 0.65 * P.wingOpen);
-    if (stateName === 'sleep' || stateName === 'rest') wingAmp *= 0.5;
-    var flap = Math.sin(wingPhase) * wingAmp;
-    var sweepOff = Math.sin(wingPhase + 0.9) * 0.028 * P.wingOpen;
-    var wingOpen = clamp(P.wingOpen, 0, 1.06);
-    var sway = (0.032 + 0.042 * Math.min(1, speedN)) * (1 - 0.45 * P.sleepy);
-    var swayPhase = time * 2.25 + spd * 0.002;
-    var skirtAmp = (0.026 + 0.038 * Math.min(1, speedN)) * (1 - 0.35 * P.sleepy);
-    var skirtPhase = time * 2.75 + 0.8;
-    var bend = clamp(vx / (2400 * dsc), -0.06, 0.06) + 0.018 * Math.sin(time * 1.25);
-    if (stateName === 'grabbed') bend += Math.sin(grabWobble) * 0.03;
-
     var cx = baseX, cy = baseY - 4 * scale;
     var sxD = size * sx, syD = size * sy;
-    // directional frame selection
     var yn = ((yaw % TAU) + TAU) % TAU;
     var k = 6;
-    for (var i = 0; i < 7; i++) if (yn >= N2_FRAMES[i].a) k = i;
-    var a0 = N2_FRAMES[k].a, nk = (k + 1) % 7;
-    var a1 = N2_FRAMES[nk].a + (nk === 0 ? TAU : 0);
+    for (var i = 0; i < 7; i++) if (yn >= N2_ANG[i]) k = i;
+    var a0 = N2_ANG[k], nk = (k + 1) % 7;
+    var a1 = N2_ANG[nk] + (nk === 0 ? TAU : 0);
     var t = clamp((yn - a0) / Math.max(0.0001, a1 - a0), 0, 1);
+    var drawIdx = N2_ORDER[k];
     if (n2TurnMix > 0.35) {
-      // seamless sector crossfade while turning/spinning (opaque base + fade-in next view)
-      drawN2One(N2_FRAMES[k].i, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend, buildLimbs(N2_FRAMES[k].i));
+      var fa = N2_ORDER[k], fb = N2_ORDER[nk];
+      drawN2RigFrame(fa, cx, cy, sxD, syD, 1.0, rot, buildRigPose(fa), ox, oy);
       var wB = smooth(t) * Math.min(1, n2TurnMix);
-      if (wB > 0.01) drawN2One(N2_FRAMES[nk].i, cx - ox, cy - oy, sxD, syD, wB, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend, buildLimbs(N2_FRAMES[nk].i));
+      if (wB > 0.01) drawN2RigFrame(fb, cx, cy, sxD, syD, wB, rot, buildRigPose(fb), ox, oy);
     } else {
       var da = Math.abs(angleDiff(yn, a0));
       var an = a1 >= TAU ? a1 - TAU : a1;
       var db = Math.abs(angleDiff(yn, an));
-      var idx = da <= db ? N2_FRAMES[k].i : N2_FRAMES[nk].i;
-      drawN2One(idx, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend, buildLimbs(idx));
-      if (idx === 1 || idx === 2) drawN2Blink(idx, cx - ox, cy - oy, sxD, syD, rot);
+      drawIdx = da <= db ? N2_ORDER[k] : N2_ORDER[nk];
+      drawN2RigFrame(drawIdx, cx, cy, sxD, syD, 1.0, rot, buildRigPose(drawIdx), ox, oy);
     }
-    // magic glow near wand while casting / twinkling
+    // magic glow near wand while casting / twinkling (use transformed tip of staff layer)
     if (stateName === 'cast' || stateName === 'twinkle') {
-      var dir = Math.sin(yaw) >= 0 ? 1 : -1;
-      var raise = (stateName === 'cast') ? P.raiseWand : 0.5;
-      var wx = cx + dir * (25 + 4 * raise) * scale, wy = cy - (21 + 11 * raise) * scale;
+      var poseG = buildRigPose(drawIdx);
+      var rg = N2_RIG[drawIdx];
+      var hw = sxD * 0.5, hh = syD * 0.5;
+      var rp = rot2(rg.staff.p[0] * hw, rg.staff.p[1] * hh, poseG.staff);
+      var tvx = (rg.staff.tip[0] - rg.staff.p[0]) * hw, tvy = (rg.staff.tip[1] - rg.staff.p[1]) * hh;
+      var rt = rot2(tvx, tvy, poseG.staff + rot);
+      var wx = cx + rp[0] + rt[0], wy = cy + rp[1] + rt[1];
       var pulse2 = 0.5 + 0.5 * Math.sin(time * 8);
       glow(wx, wy, (11 + 5 * pulse2 + 8 * P.raiseWand) * scale, '#FFF1BE', 0.35 + 0.3 * pulse2);
     }
