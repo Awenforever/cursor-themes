@@ -62,5 +62,5 @@ Windows 11 鼠标光标主题的公开主题库。每套主题 = 17 个光标角
 
 当前替身：
 - `cat-cursor` 猫光标（内置）：原版 cat-cursor 引擎，毛线球 / 小老鼠 / 纸团玩具。
-- `little-fairy` 小精灵 v1.0.0（替身库安装包 `little-fairy-companion-v1.0.0.zip`）：源码见 [`companions/little-fairy/`](companions/little-fairy/)（`companion.json` + `fairy.js`）；尖耳翅膀小精灵、流光星尾粒子、仙女棒热点提示、点击释放魔法光点路径动画；`hint: "wand"`、`main: "fairy.js"`。
+- `little-fairy` 小精灵 v1.1.0（替身库安装包 `little-fairy-companion-v1.1.0.zip`）：源码见 [`companions/little-fairy/`](companions/little-fairy/)（`companion.json` + `fairy.js` + 7 方向立绘图集 `fairy_atlas.png` + `preview.png`）；正常比例银蓝星夜精灵少女，随指针方向切换 7 视角，流光星尾粒子、可配置热点（圆环 / 4 款星芒彗尾 / 4 款仙女棒 + 颜色自定义 / 反差色）、点击释放魔法光点路径动画；`hint: "wand"`、`main: "fairy.js"`、`atlas: "fairy_atlas.png"`（cols 7 / rows 1）。
 
