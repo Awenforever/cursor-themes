@@ -180,6 +180,11 @@
         put(np);
         for (var i = 0; i < np * 9; i++) put(parts[i]);
       },
+      mesh: function (tris, flags) {
+        var nt = (tris.length / 21) | 0; if (nt <= 0) return;
+        put(20); put(nt); put(flags || 3);
+        for (var i = 0; i < nt * 21; i++) put(tris[i]);
+      },
       reset: function () { n = 0; stack.length = 0; state = baseState(); ctm = identity(); curX = curY = subX = subY = 0; hasCur = hasSub = false; }
     };
   }
@@ -724,238 +729,941 @@
     stepChain(chains.wand1, A.wand1.x, A.wand1.y, 3.6 * s1, grav * 0.55, wind * 0.9, wx, wy, dtc, 0.9);
     stepChain(chains.wand2, A.wand2.x, A.wand2.y, 3.6 * s1, grav * 0.55, wind * 0.9, wx, wy, dtc, 0.9);
   }
-  // ---------------- N2 true layered cutout rig (v5) ----------------
-  // Parts atlas: cols=7 views, rows=7 layers [wingL, wingR, legL, legR, freeArm, staffArm, base].
-  // Each layer is a real cut-out texture; animation rotates/translates each layer around its own joint pivot.
-  var N2_FRAMES = [
-    { i: 0, a: 0.52 },
-    { i: 1, a: 1.48 },
-    { i: 2, a: 2.38 },
-    { i: 3, a: 3.10 },
-    { i: 4, a: 3.85 },
-    { i: 5, a: 4.72 },
-    { i: 6, a: 5.703 }
-  ];
-  // Normalized pivots (u right, v down; cell 260 -> [-1,1]) per atlas frame.
-  var N2_RIG = [
-    { wing: [-0.08, -0.34], leg: [-0.02, 0.15], legSep: 0.03, staff: { p: [0.05, -0.26], tip: [0.46, -0.58], side: 1 }, free: null },
-    { wing: [0.15, -0.30], leg: [-0.02, 0.15], legSep: 0.03, staff: { p: [-0.15, -0.29], tip: [-0.48, -0.63], side: -1 }, free: { p: [0.15, -0.32], side: -1 } },
-    { wing: [-0.17, -0.31], leg: [-0.02, 0.15], legSep: 0.03, staff: { p: [0.12, -0.31], tip: [0.52, -0.58], side: 1 }, free: { p: [-0.20, -0.32], side: 1 } },
-    { wing: [0.12, -0.31], leg: [-0.04, 0.15], legSep: 0.03, staff: { p: [-0.09, -0.29], tip: [-0.35, -0.58], side: -1 }, free: { p: [0.02, -0.29], side: -1 } },
-    { wing: [0.19, -0.31], leg: [-0.02, 0.18], legSep: 0.03, staff: { p: [-0.11, -0.31], tip: [-0.48, -0.60], side: -1 }, free: { p: [0.22, -0.12], side: -1 } },
-    { wing: [0.21, -0.31], leg: [0.0, 0.18], legSep: 0.03, staff: { p: [-0.14, -0.31], tip: [-0.50, -0.60], side: -1 }, free: { p: [0.23, -0.12], side: -1 } },
-    { wing: [-0.23, -0.31], leg: [-0.04, 0.18], legSep: 0.03, staff: { p: [0.14, -0.29], tip: [0.46, -0.56], side: 1 }, free: { p: [-0.27, -0.12], side: 1 } }
-  ];
-  // Map visual angle order to atlas frame id and rig entry (same as N2_FRAMES i order 0..6, angles ascending).
-  var N2_ANG = [0.52, 1.48, 2.38, 3.10, 3.85, 4.72, 5.703];
-  var N2_ORDER = [2, 0, 6, 5, 4, 3, 1];
-  var n2LastYaw = 0, n2LastTime = -1, n2TurnMix = 0;
-  var blinkAmount = 0;
-  var N2_RATIOS = [];
+  // ---------------- N2 3D fairy rig (v6): true 3D mesh -> helper z-buffer rasterizer ----------------
+  // Character local space: x right, y up, z forward (toward viewer). Feet at y=0, top ~1.56.
+  // Everything is real 3D geometry (ellipsoids / tubes / lathe / wing ribbons / 3D face decals).
+  var V6_UNIT = 66;              // pixels per world unit at scale 1 (multiplied by scale)
+  var V6_MIDY = 0.80;            // world y mapped to baseY
+  var V6_FOV = 0;
 
+  // ---------- small vec / matrix helpers ----------
+  function m3() { return [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
+  function m3mul(a, b) {
+    return [a[0]*b[0]+a[1]*b[3]+a[2]*b[6], a[0]*b[1]+a[1]*b[4]+a[2]*b[7], a[0]*b[2]+a[1]*b[5]+a[2]*b[8],
+            a[3]*b[0]+a[4]*b[3]+a[5]*b[6], a[3]*b[1]+a[4]*b[4]+a[5]*b[7], a[3]*b[2]+a[4]*b[5]+a[5]*b[8],
+            a[6]*b[0]+a[7]*b[3]+a[8]*b[6], a[6]*b[1]+a[7]*b[4]+a[8]*b[7], a[6]*b[2]+a[7]*b[5]+a[8]*b[8]];
+  }
+  function m3rx(a) { var c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; }
+  function m3ry(a) { var c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; }
+  function m3rz(a) { var c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; }
+  function m3v(m, v) { return [m[0]*v[0]+m[1]*v[1]+m[2]*v[2], m[3]*v[0]+m[4]*v[1]+m[5]*v[2], m[6]*v[0]+m[7]*v[1]+m[8]*v[2]]; }
+  function vadd(a, b) { return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
+  function vsub(a, b) { return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+  function vmul(a, s) { return [a[0]*s, a[1]*s, a[2]*s]; }
+  function vdot(a, b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+  function vcross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  function vlen(a) { return Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]); }
+  function vnorm(a) { var l = vlen(a) || 1e-9; return [a[0]/l, a[1]/l, a[2]/l]; }
+  function vlerp(a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+  function clampf(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // rigid transform: rotation matrix R (3x3) + translation t
+  function xfId() { return { r: m3(), t: [0, 0, 0] }; }
+  function xfMul(a, b) { return { r: m3mul(a.r, b.r), t: vadd(m3v(a.r, b.t), a.t) }; }
+  function xfTR(x, y, z) { return { r: m3(), t: [x, y, z] }; }
+  function xfRot(r) { return { r: r, t: [0, 0, 0] }; }
+  function xfP(m, p) { var q = m3v(m.r, p); return [q[0]+m.t[0], q[1]+m.t[1], q[2]+m.t[2]]; }
+  function xfD(m, d) { return m3v(m.r, d); }
+
+  // geometry staging buffer: 3 vertices * 11 floats [x,y,z,nx,ny,nz,r,g,b,a,spec]
+  var GEO = new Float32Array(33 * 7000);
+  var GN = 0;
+  function vtx(p, n, c, a, spec) {
+    if (GN + 11 > GEO.length) return;
+    var o = GN;
+    GEO[o] = p[0]; GEO[o+1] = p[1]; GEO[o+2] = p[2];
+    GEO[o+3] = n[0]; GEO[o+4] = n[1]; GEO[o+5] = n[2];
+    GEO[o+6] = c[0]; GEO[o+7] = c[1]; GEO[o+8] = c[2];
+    GEO[o+9] = a; GEO[o+10] = spec || 0;
+    GN += 11;
+  }
+  function tri(p0, p1, p2, n0, n1, n2, c0, c1, c2, a, spec) {
+    vtx(p0, n0, c0, a, spec); vtx(p1, n1, c1, a, spec); vtx(p2, n2, c2, a, spec);
+  }
+  function triFlat(p0, p1, p2, c0, c1, c2, a, spec) {
+    var n = vnorm(vcross(vsub(p1, p0), vsub(p2, p0)));
+    tri(p0, p1, p2, n, n, n, c0, c1, c2, a, spec);
+  }
+  function colMix(a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+
+  // ---------- camera ----------
+  // per-frame camera state set before emitting
+  var CAM = { sx: 0, sy: 0, unit: 1, cx: 0, cy: 0, R: m3(), light: null };
+  function setCamera(cx, cy, unit, yaw, pitch, roll) {
+    // camera = roll(Z screen) * pitch(X) * yaw(Y). Work in screen space: x right, y up, z toward viewer.
+    CAM.cx = cx; CAM.cy = cy; CAM.unit = unit;
+    CAM.R = m3mul(m3rz(roll), m3mul(m3rx(pitch), m3ry(yaw)));
+    CAM.light = vnorm([-0.42, 0.72, 0.78]);
+  }
+  function shadeColor(c, nCam, spec, out) {
+    // nCam: normal in camera space (x right, y up, z toward viewer)
+    var nx = nCam[0], ny = nCam[1], nz = nCam[2];
+    var nl = Math.sqrt(nx*nx+ny*ny+nz*nz) || 1e-9;
+    nx /= nl; ny /= nl; nz /= nl;
+    var l = CAM.light;
+    var d = nx*l[0] + ny*l[1] + nz*l[2];
+    var dif = d > 0 ? d : 0;
+    // half lambert softening
+    var lit = 0.44 + 0.56 * dif + 0.08 * (0.5 + 0.5 * ny);
+    if (spec > 0) {
+      var hx = l[0], hy = l[1], hz = l[2] + 1;
+      var hl = Math.sqrt(hx*hx+hy*hy+hz*hz) || 1;
+      var sp = (nx*hx + ny*hy + nz*hz) / hl;
+      if (sp > 0) lit += spec * Math.pow(sp, 22) * 0.75;
+    }
+    out[0] = Math.min(255, c[0] * lit); out[1] = Math.min(255, c[1] * lit); out[2] = Math.min(255, c[2] * lit);
+    return out;
+  }
+
+  // screen output buffers (opaque / alpha) - 21 floats per triangle
+  var SCR_OP = new Float32Array(21 * 7000);
+  var SCR_AL = new Float32Array(21 * 7000);
+  var SN_OP = 0, SN_AL = 0;
+  var ALPHA_ORDER = [];
+  var tmpShade = [0, 0, 0];
+
+  function emitGeometry() {
+    // transform GEO vertices -> screen, light, split opaque/alpha
+    SN_OP = 0; SN_AL = 0; ALPHA_ORDER.length = 0;
+    var R = CAM.R, unit = CAM.unit, cx = CAM.cx, cy = CAM.cy;
+    var r00 = R[0], r01 = R[1], r02 = R[2], r10 = R[3], r11 = R[4], r12 = R[5], r20 = R[6], r21 = R[7], r22 = R[8];
+    var nt = (GN / 33) | 0;
+    for (var t = 0; t < nt; t++) {
+      var base = t * 33;
+      var a = GEO[base + 9];
+      var o = base;
+      if (a >= 254) {
+        var dst = SN_OP;
+        if (dst + 21 > SCR_OP.length) continue;
+        for (var k = 0; k < 3; k++) {
+          var x = GEO[o], y = GEO[o+1], z = GEO[o+2];
+          var nx = GEO[o+3], ny = GEO[o+4], nz = GEO[o+5];
+          var wx = r00*x+r01*y+r02*z, wy = r10*x+r11*y+r12*z, wz = r20*x+r21*y+r22*z;
+          var cnx = r00*nx+r01*ny+r02*nz, cny = r10*nx+r11*ny+r12*nz, cnz = r20*nx+r21*ny+r22*nz;
+          shadeColor([GEO[o+6], GEO[o+7], GEO[o+8]], [cnx, cny, cnz], GEO[o+10], tmpShade);
+          var sxp = cx + wx * unit, syp = cy - wy * unit;
+          SCR_OP[dst] = sxp; SCR_OP[dst+1] = syp; SCR_OP[dst+2] = wz;
+          SCR_OP[dst+3] = tmpShade[0]; SCR_OP[dst+4] = tmpShade[1]; SCR_OP[dst+5] = tmpShade[2]; SCR_OP[dst+6] = 255;
+          dst += 7; o += 11;
+        }
+        SN_OP = dst;
+      } else {
+        if (SN_AL + 21 > SCR_AL.length) continue;
+        var dstA = SN_AL;
+        var zsum = 0;
+        for (var k2 = 0; k2 < 3; k2++) {
+          var x2 = GEO[o], y2 = GEO[o+1], z2 = GEO[o+2];
+          var nx2 = GEO[o+3], ny2 = GEO[o+4], nz2 = GEO[o+5];
+          var wx2 = r00*x2+r01*y2+r02*z2, wy2 = r10*x2+r11*y2+r12*z2, wz2 = r20*x2+r21*y2+r22*z2;
+          var cnx2 = r00*nx2+r01*ny2+r02*nz2, cny2 = r10*nx2+r11*ny2+r12*nz2, cnz2 = r20*nx2+r21*ny2+r22*nz2;
+          shadeColor([GEO[o+6], GEO[o+7], GEO[o+8]], [cnx2, cny2, cnz2], GEO[o+10], tmpShade);
+          var sxp2 = cx + wx2 * unit, syp2 = cy - wy2 * unit;
+          SCR_AL[dstA] = sxp2; SCR_AL[dstA+1] = syp2; SCR_AL[dstA+2] = wz2;
+          SCR_AL[dstA+3] = tmpShade[0]; SCR_AL[dstA+4] = tmpShade[1]; SCR_AL[dstA+5] = tmpShade[2]; SCR_AL[dstA+6] = a;
+          zsum += wz2;
+          dstA += 7; o += 11;
+        }
+        ALPHA_ORDER.push([zsum, SN_AL]);
+        SN_AL = dstA;
+      }
+    }
+    // submit opaque
+    if (SN_OP > 0) sink.mesh(SCR_OP.subarray(0, SN_OP), 3);
+    // sort alpha triangles far -> near, submit one by one as a single stream? helper opcode accepts contiguous list:
+    if (ALPHA_ORDER.length > 0) {
+      ALPHA_ORDER.sort(function(p, q) { return p[0] - q[0]; });
+      var buf = new Float32Array(ALPHA_ORDER.length * 21);
+      var bo = 0;
+      for (var i2 = 0; i2 < ALPHA_ORDER.length; i2++) {
+        var off = ALPHA_ORDER[i2][1];
+        for (var j = 0; j < 21; j++) buf[bo + j] = SCR_AL[off + j];
+        bo += 21;
+      }
+      sink.mesh(buf, 0);
+    }
+  }
+
+  // ---------- primitive emitters (all push local-space geometry into GEO) ----------
+  // ellipsoid: center local, radii, smooth normals, color by local normalized y (-1..1)
+  function emitEllipsoid(M, c, r, nu, nv, colTop, colBot, alpha, spec, skipFn) {
+    var gridP = [], gridN = [], gridC = [];
+    for (var iv = 0; iv <= nv; iv++) {
+      var ph = -Math.PI / 2 + Math.PI * iv / nv; // -pi/2 bottom .. +pi/2 top
+      var cy = Math.sin(ph), cr = Math.cos(ph);
+      var rowP = [], rowN = [], rowC = [];
+      for (var iu = 0; iu <= nu; iu++) {
+        var th = Math.PI * 2 * iu / nu;
+        var lp = [Math.cos(th) * cr, cy, Math.sin(th) * cr];
+        var ln = vnorm([lp[0] / (r[0] * r[0]), lp[1] / (r[1] * r[1]), lp[2] / (r[2] * r[2])]);
+        var lp2 = [c[0] + lp[0] * r[0], c[1] + lp[1] * r[1], c[2] + lp[2] * r[2]];
+        rowP.push(M ? xfP(M, lp2) : lp2);
+        rowN.push(M ? vnorm(xfD(M, ln)) : ln);
+        var t = 0.5 + 0.5 * lp[1];
+        rowC.push(colMix(colBot, colTop, t));
+      }
+      gridP.push(rowP); gridN.push(rowN); gridC.push(rowC);
+    }
+    for (var iv2 = 0; iv2 < nv; iv2++) for (var iu2 = 0; iu2 < nu; iu2++) {
+      var p00 = gridP[iv2][iu2], p10 = gridP[iv2][iu2+1], p11 = gridP[iv2+1][iu2+1], p01 = gridP[iv2+1][iu2];
+      var n00 = gridN[iv2][iu2], n10 = gridN[iv2][iu2+1], n11 = gridN[iv2+1][iu2+1], n01 = gridN[iv2+1][iu2];
+      var c00 = gridC[iv2][iu2], c10 = gridC[iv2][iu2+1], c11 = gridC[iv2+1][iu2+1], c01 = gridC[iv2+1][iu2];
+      if (skipFn) {
+        var lm = [Math.cos(Math.PI * 2 * (iu2 + 0.5) / nu) * Math.cos(-Math.PI/2 + Math.PI * (iv2 + 0.5) / nv),
+                  Math.sin(-Math.PI/2 + Math.PI * (iv2 + 0.5) / nv),
+                  Math.sin(Math.PI * 2 * (iu2 + 0.5) / nu) * Math.cos(-Math.PI/2 + Math.PI * (iv2 + 0.5) / nv)];
+        if (skipFn(lm[0], lm[1], lm[2])) continue;
+      }
+      tri(p00, p10, p11, n00, n10, n11, c00, c10, c11, alpha, spec);
+      tri(p00, p11, p01, n00, n11, n01, c00, c11, c01, alpha, spec);
+    }
+  }
+
+  // tube between two local points (or world points if M is null)
+  function emitTube(M, p0, r0, p1, r1, seg, c0, c1, alpha, spec, caps) {
+    var a = M ? xfP(M, p0) : p0, b = M ? xfP(M, p1) : p1;
+    var axis = vsub(b, a); var len = vlen(axis); if (len < 1e-5) return;
+    var d = vmul(axis, 1 / len);
+    var up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    var e1 = vnorm(vcross(up, d)), e2 = vcross(d, e1);
+    for (var i = 0; i < seg; i++) {
+      var t0 = Math.PI * 2 * i / seg, t1 = Math.PI * 2 * (i + 1) / seg;
+      var n0 = vadd(vmul(e1, Math.cos(t0)), vmul(e2, Math.sin(t0)));
+      var n1 = vadd(vmul(e1, Math.cos(t1)), vmul(e2, Math.sin(t1)));
+      var a0 = vadd(a, vmul(n0, r0)), a1 = vadd(a, vmul(n1, r0));
+      var b0 = vadd(b, vmul(n0, r1)), b1 = vadd(b, vmul(n1, r1));
+      var na0 = M ? vnorm(xfD(M, n0)) : n0, na1 = M ? vnorm(xfD(M, n1)) : n1;
+      tri(a0, b0, b1, na0, na0, na1, c0, c1, c1, alpha, spec);
+      tri(a0, b1, a1, na0, na1, na1, c0, c1, c1, alpha, spec);
+    }
+    if (caps) {
+      for (var i2 = 0; i2 < seg; i2++) {
+        var t2 = Math.PI * 2 * i2 / seg, t3 = Math.PI * 2 * (i2 + 1) / seg;
+        var nn0 = vadd(vmul(e1, Math.cos(t2)), vmul(e2, Math.sin(t2)));
+        var nn1 = vadd(vmul(e1, Math.cos(t3)), vmul(e2, Math.sin(t3)));
+        var dn = M ? vnorm(xfD(M, vmul(d, -1))) : vmul(d, -1);
+        var dp = M ? vnorm(xfD(M, d)) : d;
+        var A0 = vadd(a, vmul(nn0, r0)), A1 = vadd(a, vmul(nn1, r0));
+        var B0 = vadd(b, vmul(nn0, r1)), B1 = vadd(b, vmul(nn1, r1));
+        tri(a, A0, A1, dn, dn, dn, c0, c0, c0, alpha, spec);
+        tri(b, B1, B0, dp, dp, dp, c1, c1, c1, alpha, spec);
+      }
+    }
+  }
+
+  // flat ellipse/disc in world space: center p, normal n; rx/ry sizes; optional gradient color via color2 toward +v
+  function emitDisc(p, n, rx, ry, seg, c0, c1, alpha, spec, offU, offV, rot) {
+    n = vnorm(n);
+    var up = Math.abs(n[1]) > 0.92 ? [1, 0, 0] : [0, 1, 0];
+    var u = vnorm(vcross(up, n)); var v = vcross(n, u);
+    if (rot) { var ca = Math.cos(rot), sa = Math.sin(rot); var u2 = vadd(vmul(u, ca), vmul(v, sa)); v = vadd(vmul(u, -sa), vmul(v, ca)); u = u2; }
+    var cp = vadd(p, vadd(vmul(u, offU || 0), vmul(v, offV || 0)));
+    var ring = [];
+    for (var i = 0; i < seg; i++) {
+      var th = Math.PI * 2 * i / seg;
+      ring.push(vadd(cp, vadd(vmul(u, Math.cos(th) * rx), vmul(v, Math.sin(th) * ry))));
+    }
+    for (var i2 = 0; i2 < seg; i2++) {
+      var a = ring[i2], b = ring[(i2 + 1) % seg];
+      tri(cp, a, b, n, n, n, c0, c0, c1, alpha, spec);
+    }
+  }
+
+  // 4-point star in world space
+  function emitStar4(p, n, r1, r2, c0, c1, alpha, spec) {
+    n = vnorm(n);
+    var up = Math.abs(n[1]) > 0.92 ? [1, 0, 0] : [0, 1, 0];
+    var u = vnorm(vcross(up, n)); var v = vcross(n, u);
+    var pts = [];
+    for (var i = 0; i < 8; i++) {
+      var th = Math.PI / 4 * i + Math.PI / 2;
+      var r = (i % 2 === 0) ? r1 : r2;
+      pts.push(vadd(p, vadd(vmul(u, Math.cos(th) * r), vmul(v, Math.sin(th) * r))));
+    }
+    for (var i2 = 0; i2 < 8; i2++) tri(p, pts[i2], pts[(i2 + 1) % 8], n, n, n, c1, c0, c0, alpha, spec);
+  }
+
+  // flat ribbon strip (hair/ribbon) along local points; widths per point; normal computed; M transform; optional world offsets
+  function emitStrip(M, pts, widths, cTop, cBot, alpha, spec, normalBias, thick) {
+    var wp = [], wn = [];
+    for (var i = 0; i < pts.length; i++) {
+      var p = M ? xfP(M, pts[i]) : pts[i]; wp.push(p);
+      wn.push(vnorm(vadd(M ? xfD(M, [0, 0, 1]) : [0, 0, 1], normalBias || [0, 0, 0])));
+    }
+    var side = vcross(vsub(wp[1], wp[0]), wn[0]);
+    if (vlen(side) < 1e-6) side = [1, 0, 0];
+    side = vnorm(side);
+    for (var i2 = 0; i2 < pts.length - 1; i2++) {
+      var t0 = i2 / (pts.length - 1), t1 = (i2 + 1) / (pts.length - 1);
+      var tan = vnorm(vsub(wp[i2 + 1], wp[i2]));
+      var nrm = vnorm(vcross(tan, side));
+      if (vdot(nrm, wn[i2]) < 0) nrm = vmul(nrm, -1);
+      var w0 = widths[i2], w1 = widths[i2 + 1];
+      var a0 = vadd(wp[i2], vmul(side, w0)), a1 = vadd(wp[i2], vmul(side, -w0));
+      var b0 = vadd(wp[i2 + 1], vmul(side, w1)), b1 = vadd(wp[i2 + 1], vmul(side, -w1));
+      var c00 = colMix(cTop, cBot, t0), c01 = colMix(cTop, cBot, t1);
+      tri(a0, b0, b1, nrm, nrm, nrm, c00, c01, c01, alpha, spec);
+      tri(a0, b1, a1, nrm, nrm, nrm, c00, c01, c01, alpha, spec);
+    }
+  }
+
+  // ---------- pose helpers ----------
+  function poseState3D() {
+    var s = stateName;
+    var lift = 0.02, armRlift = 0.0, armLswing = 0.0, legKickL = 0, legKickR = 0, wingFlap = 0.06, wingFold = 0, headNod = 0, headTilt = 0, staffTilt = 0, staffWob = 0, skirtSway = 0.03;
+    var t = time;
+    wingFlap = 0.10 + 0.05 * Math.sin(t * 2.4);
+    legKickL = 0.05 * Math.sin(t * 1.6); legKickR = -0.05 * Math.sin(t * 1.6 + 0.4);
+    armLswing = 0.05 * Math.sin(t * 1.5);
+    staffWob = 0.02 * Math.sin(t * 1.8);
+    if (s === 'fly') {
+      wingFlap = 0.28 + 0.20 * Math.sin(wingPhase);
+      legKickL = 0.12 * Math.sin(t * 2.8); legKickR = -0.12 * Math.sin(t * 2.8 + 0.5);
+      armLswing = 0.16 + 0.08 * Math.sin(t * 2.4);
+      skirtSway = 0.05 + 0.03 * Math.sin(t * 2.6);
+    } else if (s === 'cast') {
+      armRlift = P.raiseWand;
+      wingFlap = 0.18 + 0.10 * Math.sin(wingPhase + 0.4) + 0.06 * P.raiseWand;
+      legKickL = 0.06 * Math.sin(t * 2.3); legKickR = -0.06 * Math.sin(t * 2.3 + 0.5);
+      armLswing = 0.18 * P.raiseWand + 0.04 * Math.sin(t * 3.1);
+      staffTilt = -0.24 * P.raiseWand + 0.02 * Math.sin(t * 4.5);
+      headNod = -0.05 * P.raiseWand;
+      skirtSway = 0.04;
+    } else if (s === 'twinkle') {
+      armRlift = 0.65 + 0.15 * Math.sin(t * 8.5);
+      wingFlap = 0.34 + 0.2 * Math.sin(t * 8.5);
+      armLswing = 0.30 + 0.15 * Math.sin(t * 7.5);
+      staffTilt = -0.18 + 0.12 * Math.sin(t * 8.0);
+      legKickL = 0.09 * Math.sin(t * 6.2); legKickR = -0.09 * Math.sin(t * 6.2); headNod = -0.03;
+    } else if (s === 'twirl') {
+      armRlift = 0.35 + 0.18 * Math.sin(t * 7.5);
+      wingFlap = 0.30 + 0.18 * Math.sin(t * 9.0);
+      armLswing = 0.28 * Math.sin(t * 7.5);
+      staffTilt = -0.10 + 0.18 * Math.sin(t * 7.0);
+      legKickL = 0.16 * Math.sin(t * 7.0); legKickR = -0.16 * Math.sin(t * 7.0 + 0.4);
+      skirtSway = 0.08;
+    } else if (s === 'grabbed') {
+      armRlift = 0.15 + 0.12 * Math.sin(grabWobble + t * 6);
+      wingFlap = 0.25 + 0.16 * Math.sin(t * 15 + grabWobble * 2);
+      armLswing = 0.30 + 0.28 * Math.sin(t * 11 + grabWobble);
+      legKickL = 0.22 + 0.28 * Math.sin(t * 12 + grabWobble); legKickR = -0.18 - 0.28 * Math.sin(t * 12 + grabWobble);
+      staffTilt = -0.08 + 0.18 * Math.sin(grabWobble + t * 5);
+      headNod = 0.05 * Math.sin(t * 9.5 + grabWobble);
+    } else if (s === 'tossed') {
+      armRlift = 0.22 + 0.15 * Math.sin(stateT * 7.5);
+      wingFlap = 0.24 + 0.16 * Math.sin(stateT * 10);
+      armLswing = 0.25 + 0.22 * Math.sin(stateT * 8.5);
+      legKickL = 0.25 * Math.sin(stateT * 9); legKickR = -0.25 * Math.sin(stateT * 9 + 0.5);
+      staffTilt = -0.08 + 0.20 * Math.sin(stateT * 7.5);
+    } else if (s === 'dizzy') {
+      armRlift = 0.12 + 0.12 * Math.sin(t * 8.0);
+      wingFlap = 0.14 + 0.08 * Math.sin(t * 8.5);
+      armLswing = 0.20 + 0.20 * Math.sin(t * 8.0);
+      staffTilt = -0.05 + 0.15 * Math.sin(t * 8.0);
+      legKickL = 0.08 * Math.sin(t * 7.0); legKickR = -0.08 * Math.sin(t * 7.0 + 0.5);
+      headTilt = 0.10 * Math.sin(t * 7.5); headNod = 0.03 * Math.sin(t * 6.5);
+    } else if (s === 'sleep' || s === 'rest') {
+      wingFlap = 0.02 + 0.015 * Math.sin(t * 1.2); wingFold = 0.75;
+      armRlift = -0.02; armLswing = -0.02 + 0.02 * Math.sin(t * 1.0);
+      legKickL = 0.04; legKickR = 0.02;
+      staffTilt = 0.06 + 0.02 * Math.sin(t * 1.2);
+      headNod = 0.10 + 0.03 * Math.sin(t * 1.1); headTilt = 0.06;
+      skirtSway = 0.02;
+    } else if (s === 'wake') {
+      wingFlap = 0.18 + 0.15 * P.stretch;
+      armRlift = 0.15 * P.stretch; armLswing = 0.25 * P.stretch + 0.04 * Math.sin(t * 5);
+      legKickL = 0.10 * P.stretch; legKickR = -0.08 * P.stretch;
+      staffTilt = -0.06 * P.stretch; headNod = -0.08 * P.stretch; headTilt = -0.04 * P.stretch;
+    }
+    return { lift: lift, armRlift: armRlift, armLswing: armLswing, legKickL: legKickL, legKickR: legKickR,
+             wingFlap: wingFlap, wingFold: wingFold, headNod: headNod, headTilt: headTilt, staffTilt: staffTilt, staffWob: staffWob, skirtSway: skirtSway };
+  }
+
+  // two-bone IK in 3D: shoulder S, target T, lengths l1, l2, bend hint direction
+  function ik2(S, T, l1, l2, bendHint) {
+    var d = vsub(T, S); var dist = vlen(d);
+    var maxd = l1 + l2 - 0.001, mind = Math.abs(l1 - l2) + 0.002;
+    if (dist < mind) dist = mind; if (dist > maxd) dist = maxd;
+    var dir = vnorm(vsub(T, S));
+    var a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    var h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    var perp = vsub(bendHint, vmul(dir, vdot(bendHint, dir)));
+    if (vlen(perp) < 1e-5) perp = [0, 0, 1];
+    perp = vnorm(perp);
+    var E = vadd(S, vadd(vmul(dir, a), vmul(perp, h)));
+    var H = vadd(S, vmul(dir, dist));
+    return { elbow: E, hand: H };
+  }
+
+  // staff handedness: +x = character's left = viewer right at yaw 0 (N2 f2 staff on viewer right)
+  function computeFairyKeyPoints() {
+    var ps = poseState3D();
+    var shoulderR = [0.135, 1.06, 0.0], shoulderL = [-0.135, 1.06, 0.0];
+    var restR = [0.225, 0.69, 0.075], restL = [-0.205, 0.67, 0.06];
+    var targetR = vadd(restR, [
+      0.02 + 0.02 * ps.armRlift,
+      0.26 * ps.armRlift,
+      0.03 + 0.03 * Math.sin(time * 2.2) * 0.3
+    ]);
+    var targetL = vadd(restL, [
+      -0.06 * ps.armLswing,
+      0.14 * ps.armLswing,
+      0.04 * Math.sin(time * 2.3) * 0.4
+    ]);
+    var armR = ik2(shoulderR, targetR, 0.23, 0.21, [0.65, -0.25, -0.55]);
+    var armL = ik2(shoulderL, targetL, 0.23, 0.21, [-0.65, -0.25, -0.55]);
+    var handR = armR.hand, handL = armL.hand;
+    var tilt = ps.staffTilt + ps.staffWob;
+    var dStaff = vnorm([Math.sin(tilt), Math.cos(tilt), 0.06 * Math.sin(time * 1.3)]);
+    var staffTop = vadd(handR, vmul(dStaff, 0.78));
+    var staffBottom = vadd(handR, vmul(dStaff, -0.66));
+    var staffTip = vadd(handR, vmul(dStaff, 0.86));
+    var headCenter = [0, 1.30, 0];
+    var wingTipR = [0.42, 1.10, -0.10], wingTipL = [-0.42, 1.10, -0.10];
+    return { ps: ps, shoulderR: shoulderR, shoulderL: shoulderL, armR: armR, armL: armL, handR: handR, handL: handL,
+             staffDir: dStaff, staffTop: staffTop, staffBottom: staffBottom, staffTip: staffTip,
+             headCenter: headCenter, wingTipL: wingTipL, wingTipR: wingTipR };
+  }
+
+  function project3World(p) {
+    // uses CAM and returns unshifted screen coords (baseX/baseY space)
+    var q = m3v(CAM.R, p);
+    return [CAM.cx + q[0] * CAM.unit, CAM.cy - q[1] * CAM.unit];
+  }
+
+  var v6LastYaw = 0, v6LastTime = -1;
+  var v6Blink = 0;
   function computeRig() {
-    var dir = Math.sin(yaw) >= 0 ? 1 : -1;
-    var s = scale;
+    // FX anchors (part2_state uses rig.head/wandStar/wingTip/anchors)
+    var kp = computeFairyKeyPointsForRig();
     return {
-      head: { x: baseX, y: baseY - 44 * s, yawH: yaw + headYaw, cosH: Math.cos(yaw + headYaw), sinH: Math.sin(yaw + headYaw) },
-      wandStar: { x: baseX + dir * 26 * s, y: baseY - 22 * s },
-      wingTip: { x: baseX + dir * 38 * s, y: baseY - 14 * s },
+      head: kp.head, wandStar: kp.wandStar, wingTip: kp.wingTip,
       anchors: {
-        backHair: [{ x: baseX, y: baseY - 30 * s, z: 0 }, { x: baseX, y: baseY - 30 * s, z: 0 }, { x: baseX, y: baseY - 30 * s, z: 0 }, { x: baseX, y: baseY - 30 * s, z: 0 }],
-        sideL: { x: baseX, y: baseY - 30 * s }, sideR: { x: baseX, y: baseY - 30 * s },
+        backHair: [{ x: baseX, y: baseY - 34 * scale, z: 0 }, { x: baseX, y: baseY - 34 * scale, z: 0 }, { x: baseX, y: baseY - 34 * scale, z: 0 }, { x: baseX, y: baseY - 34 * scale, z: 0 }],
+        sideL: { x: baseX, y: baseY - 30 * scale }, sideR: { x: baseX, y: baseY - 30 * scale },
         trainL: { x: baseX, y: baseY, z: 0 }, trainR: { x: baseX, y: baseY, z: 0 },
         wand1: { x: baseX, y: baseY, z: 0 }, wand2: { x: baseX, y: baseY, z: 0 }
       }
     };
   }
-  function updateChains(dtc, s1) { /* layered rig: no vertex chains */ }
-
-  function rot2(x, y, a) { var c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
-
-  // Draw one cut-out layer (atlas row) rotated around pivot (normalized frame coords) + translation (du,dv normalized).
-  function drawPart(row, fidx, cx, cy, dw, dh, alpha, rot, pivot, ang, du, dv, offX, offY) {
-    if (!pivot) return;
-    var hw = dw * 0.5, hh = dh * 0.5;
-    var px = pivot[0] * hw, py = pivot[1] * hh;
-    var rp = rot2(px, py, ang);
-    var oxp = px - rp[0] + (du || 0) * hw;
-    var oyp = py - rp[1] + (dv || 0) * hh;
-    var ro = rot2(oxp, oyp, rot);
-    var ncx = cx + ro[0], ncy = cy + ro[1];
-    sink.sprite(row * 7 + fidx, ncx - offX, ncy - offY, dw, dh, alpha, rot + ang);
-  }
-
-  function drawN2Blink(idx, cx, cy, dw, dh, rot) {
-    if (blinkAmount <= 0.02) return;
-    var eyes = idx === 2
-      ? [[-0.030, -0.660], [0.066, -0.660]]
-      : [[-0.058, -0.672], [0.058, -0.672]];
-    c.save(); c.translate(cx, cy); c.rotate(rot);
-    var rx = dw * 0.0155, ry = dw * 0.0085;
-    for (var i = 0; i < eyes.length; i++) {
-      var ex = eyes[i][0] * dw * 0.5, ey = eyes[i][1] * dh * 0.5;
-      c.beginPath(); c.ellipse(ex, ey, rx * 1.55, ry * 1.65, 0, 0, TAU);
-      c.fillStyle = 'rgba(255,225,211,0.98)'; c.fill();
-      c.strokeStyle = '#3d3259'; c.lineWidth = Math.max(0.9, dw * 0.0055); c.lineCap = 'round';
-      c.beginPath(); c.moveTo(ex - rx, ey - 0.1 * ry); c.quadraticCurveTo(ex, ey + ry * 1.05, ex + rx, ey - 0.1 * ry); c.stroke();
-    }
-    c.restore();
-  }
-
-  // Build per-frame layer motion for the current state.
-  function buildRigPose(idx) {
-    var rg = N2_RIG[idx];
-    var wingAmp = 0.035 * Math.sin(time * 2.3 + idx * 0.7);
-    var legA = 0.025 * Math.sin(time * 1.6);
-    var legB = -0.025 * Math.sin(time * 1.6);
-    var freeA = 0.030 * Math.sin(time * 1.5 + 0.5);
-    var staffLift = 0.020 + 0.012 * Math.sin(time * 1.8);
-    var fold = 1 - clamp(P.wingOpen, 0, 1);
-    if (stateName === 'fly') {
-      wingAmp = 0.10 * Math.sin(wingPhase);
-      legA = 0.06 * Math.sin(time * 2.8);
-      legB = -0.06 * Math.sin(time * 2.8 + 0.4);
-      freeA = 0.07 * Math.sin(time * 2.5 + 0.3);
-      staffLift = 0.035 + 0.02 * Math.sin(time * 2.4);
-    } else if (stateName === 'cast') {
-      wingAmp = 0.055 * Math.sin(wingPhase + 0.4) + 0.04 * P.raiseWand;
-      legA = 0.035 * Math.sin(time * 2.3);
-      legB = -0.035 * Math.sin(time * 2.3 + 0.5);
-      freeA = 0.10 * P.raiseWand + 0.03 * Math.sin(time * 3.1);
-      staffLift = 0.21 * P.raiseWand + 0.035 + 0.025 * Math.sin(time * 4.5);
-    } else if (stateName === 'twinkle') {
-      wingAmp = 0.09 + 0.04 * Math.sin(time * 8.5);
-      legA = 0.05 * Math.sin(time * 6.2); legB = -0.05 * Math.sin(time * 6.2);
-      freeA = 0.12 + 0.06 * Math.sin(time * 7.5);
-      staffLift = 0.15 + 0.08 * Math.sin(time * 8.0);
-    } else if (stateName === 'twirl') {
-      wingAmp = 0.07 * Math.sin(time * 9.0);
-      legA = 0.09 * Math.sin(time * 7.0); legB = -0.09 * Math.sin(time * 7.0 + 0.4);
-      freeA = 0.11 * Math.sin(time * 7.5);
-      staffLift = 0.12 + 0.13 * Math.sin(time * 7.0);
-    } else if (stateName === 'grabbed') {
-      wingAmp = 0.10 * Math.sin(time * 15 + grabWobble * 2);
-      legA = 0.10 + 0.18 * Math.sin(time * 12 + grabWobble);
-      legB = -0.08 - 0.18 * Math.sin(time * 12 + grabWobble);
-      freeA = 0.20 * Math.sin(time * 11 + grabWobble);
-      staffLift = 0.08 + 0.11 * Math.sin(grabWobble + time * 5);
-    } else if (stateName === 'tossed') {
-      wingAmp = 0.09 * Math.sin(stateT * 10);
-      legA = 0.16 * Math.sin(stateT * 9); legB = -0.16 * Math.sin(stateT * 9 + 0.5);
-      freeA = 0.16 * Math.sin(stateT * 8.5);
-      staffLift = 0.11 + 0.14 * Math.sin(stateT * 7.5);
-    } else if (stateName === 'dizzy') {
-      wingAmp = 0.045 * Math.sin(time * 8.5);
-      legA = 0.08 * Math.sin(time * 7.0); legB = -0.08 * Math.sin(time * 7.0 + 0.5);
-      freeA = 0.10 * Math.sin(time * 8.0);
-      staffLift = 0.05 + 0.10 * Math.sin(time * 8.0);
-    } else if (stateName === 'sleep' || stateName === 'rest') {
-      wingAmp = 0.012 * Math.sin(time * 1.2);
-      legA = 0.03; legB = 0.02;
-      freeA = 0.012 * Math.sin(time * 1.0);
-      staffLift = -0.04 + 0.012 * Math.sin(time * 1.2);
-      fold = Math.max(fold, 0.72);
-    } else if (stateName === 'wake') {
-      wingAmp = 0.05 * P.stretch + 0.03 * Math.sin(time * 5);
-      legA = 0.05 * P.stretch; legB = -0.04 * P.stretch;
-      freeA = 0.07 * P.stretch;
-      staffLift = 0.09 * P.stretch + 0.02 * Math.sin(time * 5);
-    }
-    fold = clamp(fold, 0, 1);
-    var wingBase = (rg.wing[0] >= 0 ? -1 : 1); // not used for angle; wing fold pushes down
-    // folded wings rotate downward: left wing -> negative, right wing -> positive (by side of pivot vs center)
-    var sideW = rg.wing[0] < 0 ? -1 : 1;
-    var wingL = sideW < 0 ? (wingAmp - fold * 0.42) : 0;
-    var wingR = sideW > 0 ? (-wingAmp + fold * 0.42) : 0;
-    // If frame has both sides? current atlas frames have one visible wing cluster; side handled above.
-    var staffSide = rg.staff.side;
-    // right-side arm outward/up = negative rotation; left-side = positive
-    var staffAng = -staffSide * staffLift;
-    var freeAng = rg.free ? (rg.free.side * freeA) : 0;
+  function computeFairyKeyPointsForRig() {
+    // lightweight projection for anchors before draw (uses current yaw/roll/base)
+    var unit = V6_UNIT * scale;
+    var yaw0 = yaw, pitch0 = 0.10, roll0 = roll;
+    var R = m3mul(m3rz(roll0), m3mul(m3rx(pitch0), m3ry(yaw0)));
+    function proj(p) { var q = m3v(R, p); return { x: baseX + q[0] * unit, y: baseY - (q[1] - V6_MIDY) * unit }; }
+    var kp = computeFairyKeyPoints();
+    var dir = Math.sin(yaw) >= 0 ? 1 : -1;
     return {
-      wingL: wingL, wingR: wingR,
-      legL: legA, legR: legB,
-      free: freeAng, staff: staffAng,
-      staffTip: rg.staff.tip, staffPivot: rg.staff.p
+      head: proj([0, 1.30, 0]),
+      wandStar: proj(kp.staffTip),
+      wingTip: proj([dir * 0.40, 1.10, -0.10])
     };
   }
+  function updateChains(dtc, s1) { /* 3D rig: procedural secondary motion in pose */ }
 
-  function drawN2RigFrame(fidx, cx, cy, dw, dh, alpha, rot, pose, offX, offY) {
-    var rg = N2_RIG[fidx];
-    // 1) wings behind
-    drawPart(0, fidx, cx, cy, dw, dh, alpha, rot, rg.wing, pose.wingL, 0, 0, offX, offY);
-    drawPart(1, fidx, cx, cy, dw, dh, alpha, rot, rg.wing, pose.wingR, 0, 0, offX, offY);
-    // 2) legs (behind skirt)
-    drawPart(2, fidx, cx, cy, dw, dh, alpha, rot, rg.leg, pose.legL, -rg.legSep, 0, offX, offY);
-    drawPart(3, fidx, cx, cy, dw, dh, alpha, rot, rg.leg, pose.legR, rg.legSep, 0, offX, offY);
-    // 3) base (body + dress + head)
-    sink.sprite(6 * 7 + fidx, cx - offX, cy - offY, dw, dh, alpha, rot);
-    // 4) eyelids on base, then front arms/staff
-    if (alpha > 0.98) drawN2Blink(fidx, cx - offX, cy - offY, dw, dh, rot);
-    if (rg.free) drawPart(4, fidx, cx, cy, dw, dh, alpha, rot, rg.free.p, pose.free, 0, 0, offX, offY);
-    drawPart(5, fidx, cx, cy, dw, dh, alpha, rot, rg.staff.p, pose.staff, 0, 0, offX, offY);
+  // ---------- main 3D scene ----------
+  function buildFairyScene(ox, oy, kp) {
+    GN = 0;
+    var ps = kp.ps, t = time;
+    var unit = V6_UNIT * scale;
+    var cx = baseX - ox, cy = baseY - oy;
+    var pitch = 0.12;
+    // state-driven extra body roll (same spirit as old extraRot)
+    var extraRoll = 0;
+    if (stateName === 'cast') extraRoll = Math.sin(t * 4.5) * 0.035 * P.raiseWand;
+    else if (stateName === 'twinkle') extraRoll = Math.sin(t * 8.5) * 0.06;
+    else if (stateName === 'grabbed') extraRoll = Math.sin(grabWobble) * 0.06;
+    else if (stateName === 'tossed') extraRoll = Math.sin(stateT * 6.2) * 0.16;
+    else if (stateName === 'sleep' || stateName === 'rest') extraRoll = 0.10 + 0.02 * Math.sin(t * 1.2);
+    else if (stateName === 'dizzy') extraRoll = Math.sin(t * 8.5) * 0.10;
+    var rollNow = roll + extraRoll;
+    setCamera(cx, cy, unit, yaw, pitch, rollNow);
+
+    // colors
+    var skinT = [255, 242, 232], skinB = [244, 216, 204];
+    var hairT = [206, 218, 242], hairB = [122, 146, 216];
+    var hairD = [86, 102, 182];
+    var dressDark = [52, 70, 168], dressMid = [86, 108, 236], dressHem = [150, 142, 255];
+    var silver = [205, 222, 246], gem = [86, 160, 245];
+    var lash = [58, 48, 98];
+
+    // blink / eyes closed
+    var bt = (t + 1.4) % 3.9, bt2 = (t + 4.7) % 9.1;
+    v6Blink = (bt < 0.11 || bt2 < 0.09) ? 1 : 0;
+    if (stateName === 'sleep' || stateName === 'rest') v6Blink = 1;
+    var eyeOpen = 1 - v6Blink;
+
+    // head transform: pivot at neck (0,1.13,0), local head yaw extra + nod/tilt
+    var headYawOff = clampf(headYaw * 0.45, -0.35, 0.35);
+    var Hrot = xfMul(xfRot(m3ry(headYawOff + 0.04 * Math.sin(t * 0.9))), xfMul(xfRot(m3rx(ps.headNod)), xfRot(m3rz(ps.headTilt + 0.025 * Math.sin(t * 1.1)))));
+    var H = xfMul(xfTR(0, 1.13, 0), xfMul(Hrot, xfTR(0, -1.13, 0)));
+
+    // gentle overall body sway
+    var BODY = xfRot(m3rz(0.012 * Math.sin(t * 1.3)));
+
+    // ===== legs =====
+    function emitLeg(side, kick, hipX) {
+      var hip = [side * 0.052, 0.735, 0];
+      var aF = kick;                    // forward/back swing around X (positive => foot forward +z)
+      var aS = side * 0.06 + side * 0.05 * Math.sin(t * 1.4 + side);
+      var v0 = [0, -0.36, 0];
+      // rotate around X then Z
+      var r1 = m3v(m3rx(aF), v0); var r2 = m3v(m3rz(aS * 0.5), r1);
+      var knee = vadd(hip, r2);
+      var v1 = m3v(m3rx(aF * 0.75 + 0.12), [0, -0.30, 0]);
+      var ankle = vadd(knee, m3v(m3rz(aS * 0.3), v1));
+      var foot = vadd(ankle, [0, -0.035, 0.055]);
+      var hipW = xfP(BODY, hip), kneeW = xfP(BODY, knee), ankleW = xfP(BODY, ankle), footW = xfP(BODY, foot);
+      emitTube(null, hipW, 0.050, kneeW, 0.038, 7, skinB, skinT, 255, 0, false);
+      emitEllipsoid(null, kneeW, [0.038, 0.038, 0.038], 6, 4, skinT, skinT, 255, 0);
+      emitTube(null, kneeW, 0.037, ankleW, 0.024, 7, skinT, skinB, 255, 0, false);
+      emitEllipsoid(null, footW, [0.030, 0.026, 0.062], 6, 4, skinT, skinB, 255, 0);
+      // silver anklet
+      emitTube(null, vadd(ankleW, [0, 0.02, 0]), 0.028, vadd(ankleW, [0, 0.032, 0]), 0.028, 6, silver, silver, 255, 0.5, false);
+    }
+    emitLeg(1, ps.legKickL, 0.055);
+    emitLeg(-1, ps.legKickR, -0.055);
+
+    // ===== skirt layers =====
+    function emitSkirt(yTop, rTop, rHemMul, hemExtra, innerAlpha, colA, colB, colC, phaseOff, foldAmp) {
+      var seg = 22, nt = 5;
+      var Pg = [], Ng = [], Cg = [];
+      for (var j = 0; j <= nt; j++) {
+        var tj = j / nt;
+        var rowP = [], rowN = [], rowC = [];
+        for (var i = 0; i <= seg; i++) {
+          var th = Math.PI * 2 * i / seg;
+          // theta=0 -> front (+z). hem higher in front, lower in back
+          var cosT = Math.cos(th), sinT = Math.sin(th);
+          var cfront = 0.5 + 0.5 * cosT;
+          var hemY = 0.33 + 0.085 * cosT + 0.012 * Math.sin(3 * th + 0.5) + hemExtra;
+          var rHem = (0.215 + 0.055 * (1 - cfront)) * rHemMul;
+          var fold = 1 + (foldAmp || 0) * Math.sin(6 * th + t * 2.2 + phaseOff) * tj;
+          var rr = lerp(rTop, rHem, Math.pow(tj, 0.85)) * fold;
+          var yy = lerp(yTop, hemY, Math.pow(tj, 1.15));
+          // sway with motion
+          var sw = ps.skirtSway * tj * tj;
+          var swx = sw * (Math.sin(t * 2.4 + phaseOff) * 0.6 + clamp(vx / 2600, -0.5, 0.5));
+          var swz = sw * (Math.cos(t * 2.0 + phaseOff) * 0.4 + 0.25 * Math.sin(t * 2.8));
+          // local point
+          var pp = [Math.sin(th) * rr + swx, yy, cosT * rr + swz - 0.005];
+          rowP.push(xfP(BODY, pp));
+          var cc = tj < 0.5 ? colMix(colA, colB, tj * 2) : colMix(colB, colC, (tj - 0.5) * 2);
+          var foldShade = 1 + 0.10 * Math.sin(6 * th + t * 2.2 + phaseOff);
+          rowC.push([cc[0] * foldShade, cc[1] * foldShade, cc[2] * foldShade]);
+        }
+        Pg.push(rowP); Cg.push(rowC);
+      }
+      // normals via finite differences on grid
+      for (var j2 = 0; j2 <= nt; j2++) {
+        var rowN2 = [];
+        for (var i2 = 0; i2 <= seg; i2++) {
+          var a = Pg[j2][i2];
+          var b = Pg[j2][Math.min(seg, i2 + 1)];
+          var c = Pg[j2][Math.max(0, i2 - 1)];
+          var d = Pg[Math.min(nt, j2 + 1)][i2];
+          var e = Pg[Math.max(0, j2 - 1)][i2];
+          var n = vnorm(vcross(vsub(b, c), vsub(d, e)));
+          var rad = vsub(a, xfP(BODY, [0, a[1], 0]));
+          if (vdot(n, rad) < 0) n = vmul(n, -1);
+          rowN2.push(n);
+        }
+        Ng.push(rowN2);
+      }
+      for (var j3 = 0; j3 < nt; j3++) for (var i3 = 0; i3 < seg; i3++) {
+        var p00 = Pg[j3][i3], p10 = Pg[j3][i3+1], p11 = Pg[j3+1][i3+1], p01 = Pg[j3+1][i3];
+        var n00 = Ng[j3][i3], n10 = Ng[j3][i3+1], n11 = Ng[j3+1][i3+1], n01 = Ng[j3+1][i3];
+        var c00 = Cg[j3][i3], c10 = Cg[j3][i3+1], c11 = Cg[j3+1][i3+1], c01 = Cg[j3+1][i3];
+        var al = innerAlpha === 255 ? 255 : innerAlpha;
+        tri(p00, p10, p11, n00, n10, n11, c00, c10, c11, al, 0.05);
+        tri(p00, p11, p01, n00, n11, n01, c00, c11, c01, al, 0.05);
+      }
+    }
+    // inner translucent underskirt (slightly longer, lighter lilac)
+    emitSkirt(0.81, 0.083, 0.94, -0.035, 170, [120, 110, 190], [160, 140, 228], [205, 185, 248], 1.3, 0.035);
+    // outer royal-blue skirt
+    emitSkirt(0.82, 0.086, 1.0, 0.0, 255, dressDark, dressMid, dressHem, 0.0, 0.055);
+
+    // ===== back hair + torso =====
+    // long back hair volume
+    emitEllipsoid(BODY, [0, 1.0, -0.095], [0.145, 0.34, 0.065], 10, 7, hairT, hairB, 255, 0.15);
+    // back hair trailing tips
+    emitTube(BODY, [-0.10, 0.86, -0.075], 0.055, [-0.16, 0.56, -0.09], 0.020, 7, hairB, hairD, 255, 0.1, true);
+    emitTube(BODY, [0.10, 0.86, -0.075], 0.055, [0.16, 0.56, -0.09], 0.020, 7, hairB, hairD, 255, 0.1, true);
+    // torso skin upper chest / shoulders
+    emitEllipsoid(BODY, [0, 1.035, 0], [0.112, 0.070, 0.062], 10, 6, skinT, skinB, 255, 0.05);
+    // neck + choker
+    emitTube(BODY, [0, 1.09, 0], 0.031, [0, 1.185, 0], 0.029, 8, skinB, skinT, 255, 0.05, false);
+    emitTube(BODY, [0, 1.135, 0], 0.034, [0, 1.148, 0], 0.034, 10, [154, 180, 236], [200, 220, 252], 255, 0.45, false);
+    emitStar4(xfP(BODY, [0, 1.132, 0.036]), xfD(BODY, [0, 0.1, 1]), 0.020, 0.007, silver, gem, 255, 0.4);
+    // long front side hair strands
+    emitTube(BODY, [0.132, 1.20, 0.015], 0.030, [0.165, 0.82, 0.01], 0.014, 6, hairB, hairD, 255, 0.12, true);
+    emitTube(BODY, [-0.132, 1.20, 0.015], 0.030, [-0.165, 0.82, 0.01], 0.014, 6, hairB, hairD, 255, 0.12, true);
+    // bodice lathe: build as stacked rings
+    var prof = [[0.80, 0.078], [0.86, 0.080], [0.92, 0.100], [0.975, 0.120], [1.02, 0.115], [1.052, 0.100], [1.064, 0.088]];
+    (function emitBodice() {
+      var seg = 18, rings = prof.length;
+      var GP = [], GC = [];
+      for (var j = 0; j < rings; j++) {
+        var rowP = [], rowC = [];
+        var yv = prof[j][0], rv = prof[j][1];
+        var tcol = j / (rings - 1);
+        var cc = tcol < 0.55 ? colMix(dressDark, dressMid, tcol / 0.55) : colMix(dressMid, [96, 110, 214], (tcol - 0.55) / 0.45);
+        for (var i = 0; i < seg; i++) {
+          var th = Math.PI * 2 * i / seg;
+          // subtle bust shaping on front (cos th > 0)
+          var front = Math.max(0, Math.cos(th));
+          var rr = rv * (1 + 0.05 * front * Math.sin(tcol * Math.PI));
+          rowP.push(xfP(BODY, [Math.sin(th) * rr, yv, Math.cos(th) * rr]));
+          rowC.push(cc);
+        }
+        GP.push(rowP); GC.push(rowC);
+      }
+      function nAt(j, i) {
+        var p00 = GP[j][(i + seg - 1) % seg], p10 = GP[j][(i + 1) % seg];
+        var a = GP[Math.min(rings - 1, j + 1)][i], b = GP[Math.max(0, j - 1)][i];
+        var n = vnorm(vcross(vsub(p10, p00), vsub(a, b)));
+        var radial = vsub(GP[j][i], xfP(BODY, [0, prof[j][0], 0]));
+        if (vdot(n, radial) < 0) n = vmul(n, -1);
+        return n;
+      }
+      for (var j2 = 0; j2 < rings - 1; j2++) for (var i2 = 0; i2 < seg; i2++) {
+        var i3 = (i2 + 1) % seg;
+        tri(GP[j2][i2], GP[j2][i3], GP[j2+1][i3], nAt(j2, i2), nAt(j2, i3), nAt(j2+1, i3), GC[j2][i2], GC[j2][i3], GC[j2+1][i3], 255, 0.12);
+        tri(GP[j2][i2], GP[j2+1][i3], GP[j2+1][i2], nAt(j2, i2), nAt(j2+1, i3), nAt(j2+1, i2), GC[j2][i2], GC[j2+1][i3], GC[j2+1][i2], 255, 0.12);
+      }
+      // silver trim top edge
+      for (var i4 = 0; i4 < seg; i4++) {
+        var i5 = (i4 + 1) % seg;
+        var yTop = 1.066, rT = 0.089;
+        var a = xfP(BODY, [Math.sin(Math.PI*2*i4/seg)*rT, yTop, Math.cos(Math.PI*2*i4/seg)*rT]);
+        var b = xfP(BODY, [Math.sin(Math.PI*2*i5/seg)*rT, yTop, Math.cos(Math.PI*2*i5/seg)*rT]);
+        var a2 = xfP(BODY, [Math.sin(Math.PI*2*i4/seg)*(rT+0.004), yTop-0.016, Math.cos(Math.PI*2*i4/seg)*(rT+0.004)]);
+        var b2 = xfP(BODY, [Math.sin(Math.PI*2*i5/seg)*(rT+0.004), yTop-0.016, Math.cos(Math.PI*2*i5/seg)*(rT+0.004)]);
+        emitTube(null, xfP(BODY, [Math.sin(Math.PI*2*i4/seg)*rT, yTop, Math.cos(Math.PI*2*i4/seg)*rT]), 0.006, xfP(BODY, [Math.sin(Math.PI*2*i5/seg)*rT, yTop, Math.cos(Math.PI*2*i5/seg)*rT]), 0.006, 4, silver, silver, 255, 0.5, false);
+      }
+      // waist belt silver
+      for (var i6 = 0; i6 < seg; i6 += 1) {
+        var t6 = Math.PI * 2 * i6 / seg, t7 = Math.PI * 2 * (i6 + 1) / seg;
+        var rB = 0.084;
+        if (i6 % 2 === 0) emitTube(null, xfP(BODY, [Math.sin(t6)*rB, 0.815, Math.cos(t6)*rB]), 0.007, xfP(BODY, [Math.sin(t7)*rB, 0.815, Math.cos(t7)*rB]), 0.007, 4, silver, silver, 255, 0.5, false);
+      }
+    })();
+    // chest star brooch
+    emitStar4(xfP(BODY, [0, 0.985, 0.123]), xfD(BODY, [0, 0.1, 1]), 0.032, 0.011, silver, gem, 255, 0.35);
+
+    // back dress tails (two long deep-violet panels behind legs)
+    function emitTail(side) {
+      var pts = [
+        [side * 0.055, 0.80, -0.075],
+        [side * 0.085, 0.62, -0.10 + 0.02 * Math.sin(t * 2.0 + side)],
+        [side * 0.115, 0.40, -0.13 + 0.03 * Math.sin(t * 2.2 + 1 + side)],
+        [side * 0.125, 0.18, -0.15 + 0.03 * Math.sin(t * 2.4 + 2 + side)]
+      ];
+      var widths = [0.055, 0.070, 0.080, 0.050];
+      emitStrip(BODY, pts, widths, [44, 52, 142], [96, 82, 198], 235, 0.05, [side * 0.35, 0, 0.2], 0);
+    }
+    emitTail(1); emitTail(-1);
+
+    // ===== wings (alpha pass, behind body) =====
+    function emitWing(side, upper, flap, fold, len, wid, cA, cB, cC, alphaBase) {
+      var root = xfP(BODY, [side * 0.048, 1.085, -0.115]);
+      var elev0 = upper ? 0.62 : -0.34;
+      var elev = elev0 - fold * (upper ? 0.72 : 0.55) + 0.10 * Math.sin(flap * 0.5);
+      var yawW = side * (0.22 + 0.55 * Math.sin(flap) + fold * 1.45); // flap forward/back in 3D
+      var uDir = vnorm([side * Math.cos(elev), Math.sin(elev), 0]);
+      var R1 = m3mul(m3ry(yawW), m3rz(0));
+      uDir = m3v(R1, uDir);
+      // perpendicular in wing plane, pick roughly "up" perpendicular to u
+      var upRef = [0, 1, 0];
+      var vDir = vnorm(vsub(upRef, vmul(uDir, vdot(upRef, uDir))));
+      if (vlen(vsub(upRef, vmul(uDir, vdot(upRef, uDir)))) < 1e-4) vDir = [0, 0, 1];
+      var nrm = [0, 0, 1]; // translucent wing: light from camera for consistent glow
+      var stations = 6;
+      var A = [], Bp = [], C = [], N = [];
+      for (var i = 0; i <= stations; i++) {
+        var tt = i / stations;
+        // center line curves slightly upward at tip
+        var cl = vadd(root, vadd(vmul(uDir, len * tt), vmul(vDir, len * 0.12 * tt * tt)));
+        var sw = wid * Math.pow(Math.sin(Math.PI * Math.pow(tt, 0.72)), 0.72);
+        if (i === 0) sw = wid * 0.16;
+        if (i === stations) sw = 0.004;
+        // z curve backward
+        var zc = -0.055 * Math.sin(Math.PI * tt) * (upper ? 1 : 0.7);
+        var a = vadd(cl, vmul(vDir, sw)); a = [a[0], a[1], a[2] + zc];
+        var b = vadd(cl, vmul(vDir, -sw)); b = [b[0], b[1], b[2] + zc];
+        A.push(a); Bp.push(b);
+        var cc = tt < 0.5 ? colMix(cA, cB, tt * 2) : colMix(cB, cC, (tt - 0.5) * 2);
+        C.push(cc);
+        N.push(nrm);
+      }
+      for (var i2 = 0; i2 < stations; i2++) {
+        var t0 = i2 / stations, t1 = (i2 + 1) / stations;
+        var al0 = lerp(alphaBase, alphaBase * 0.62, t0), al1 = lerp(alphaBase, alphaBase * 0.62, t1);
+        // split each quad into 2 tris with slightly different alpha? per-vertex alpha not supported (alpha is per-tri in GEO); use average per tri
+        var aa = (al0 + al1) * 0.5;
+        tri(A[i2], A[i2+1], Bp[i2+1], N[i2], N[i2], N[i2], C[i2], C[i2+1], C[i2+1], aa, 0.15);
+        tri(A[i2], Bp[i2+1], Bp[i2], N[i2], N[i2], N[i2], C[i2], C[i2+1], C[i2], aa, 0.15);
+      }
+      // bright wing edge rim
+      for (var i3 = 0; i3 < stations; i3++) {
+        var rimC = [210, 235, 255];
+        tri(A[i3], A[i3+1], vadd(A[i3+1], vmul(vDir, -0.004)), nrm, nrm, nrm, rimC, rimC, rimC, 210, 0.2);
+      }
+    }
+    var wf = ps.wingFlap;
+    emitWing(1, true, wf, ps.wingFold, 0.52, 0.120, [255, 255, 255], [178, 238, 255], [205, 190, 255], 205);
+    emitWing(-1, true, wf, ps.wingFold, 0.52, 0.120, [255, 255, 255], [178, 238, 255], [205, 190, 255], 205);
+    emitWing(1, false, wf + 0.4, ps.wingFold, 0.34, 0.085, [255, 255, 255], [188, 242, 255], [212, 196, 255], 190);
+    emitWing(-1, false, wf + 0.4, ps.wingFold, 0.34, 0.085, [255, 255, 255], [188, 242, 255], [212, 196, 255], 190);
+
+    // ===== arms =====
+    function emitArm(side, shoulder, elbow, hand, ink) {
+      emitTube(null, shoulder, 0.032, elbow, 0.026, 7, skinB, skinT, 255, 0.03, false);
+      emitEllipsoid(null, elbow, [0.026, 0.026, 0.026], 6, 4, skinT, skinT, 255, 0.03);
+      emitTube(null, elbow, 0.026, hand, 0.021, 7, skinT, skinB, 255, 0.03, false);
+      emitEllipsoid(null, hand, [0.027, 0.028, 0.027], 6, 4, skinT, skinB, 255, 0.03);
+      // off-shoulder puff sleeve band near shoulder
+      var md = vadd(shoulder, vmul(vsub(elbow, shoulder), 0.28));
+      var md2 = vadd(shoulder, vmul(vsub(elbow, shoulder), 0.62));
+      emitTube(null, md, 0.052, md2, 0.044, 8, [58, 72, 170], [86, 100, 208], 255, 0.12, false);
+      emitTube(null, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.24)), 0.055, vadd(shoulder, vmul(vsub(elbow, shoulder), 0.30)), 0.055, 8, silver, silver, 255, 0.4, false);
+      // wrist bracelet
+      var wd = vsub(hand, elbow);
+      emitTube(null, vadd(hand, vmul(wd, -0.26)), 0.024, vadd(hand, vmul(wd, -0.18)), 0.024, 6, silver, silver, 255, 0.5, false);
+    }
+    emitArm(-1, kp.shoulderL, kp.armL.elbow, kp.armL.hand, 0);
+
+    // ===== staff (held in right hand, raised by arm IK) =====
+    (function emitStaff() {
+      var hand = kp.handR, d = kp.staffDir;
+      var up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+      var e1 = vnorm(vcross(up, d)), e2 = vcross(d, e1);
+      var bottom = kp.staffBottom, top = kp.staffTop;
+      var metal = [214, 230, 252], metalD = [120, 142, 196], moon = [222, 240, 255];
+      // shaft
+      emitTube(null, bottom, 0.010, top, 0.010, 7, metalD, metal, 255, 0.8, true);
+      // shaft bands
+      for (var k = 1; k <= 4; k++) {
+        var c = vadd(bottom, vmul(d, 0.28 * k));
+        emitTube(null, vadd(c, vmul(d, -0.012)), 0.016, vadd(c, vmul(d, 0.012)), 0.016, 7, silver, silver, 255, 0.6, false);
+      }
+      // bottom diamond tip
+      var tipBase = vadd(bottom, vmul(d, 0.02));
+      emitEllipsoid(null, bottom, [0.018, 0.032, 0.018], 6, 4, metal, metalD, 255, 0.8);
+      // crescent moon at top (band along arc 160°..380°, horns up)
+      var moonN = vnorm([0, 0, 1]);
+      var mu = [1, 0, 0], mv = [0, 1, 0];
+      var cM = vadd(top, vmul(d, 0.075));
+      var segM = 16, ro = 0.082, thick = 0.024;
+      var prevO = null, prevI = null;
+      for (var i = 0; i <= segM; i++) {
+        var tt = i / segM;
+        var th = (160 + 220 * tt) * Math.PI / 180;
+        var hh = thick * Math.pow(Math.sin(Math.PI * tt), 0.55);
+        var rOut = ro + hh, rIn = ro - hh;
+        var po = vadd(cM, vadd(vmul(mu, Math.cos(th) * rOut), vmul(mv, Math.sin(th) * rOut)));
+        var pi = vadd(cM, vadd(vmul(mu, Math.cos(th) * rIn), vmul(mv, Math.sin(th) * rIn)));
+        if (prevO) {
+          tri(prevO, po, pi, moonN, moonN, moonN, moon, moon, moon, 255, 0.7);
+          tri(prevO, pi, prevI, moonN, moonN, moonN, moon, moon, moon, 255, 0.7);
+        }
+        prevO = po; prevI = pi;
+      }
+      // 4-point star in crescent center
+      emitStar4(cM, moonN, 0.058, 0.020, [255, 248, 216], [255, 230, 172], 255, 0.6);
+      emitDisc(vadd(cM, [0, 0, 0.006]), moonN, 0.014, 0.014, 8, [130, 200, 255], [210, 240, 255], 255, 0.5);
+      // hanging staff ribbons (translucent lilac) from below star
+      for (var rbi = 0; rbi < 2; rbi++) {
+        var sideR = rbi === 0 ? -1 : 1;
+        var baseP = vadd(cM, vadd(vmul(mu, sideR * 0.035), vmul(mv, -0.075)));
+        var pts = [
+          baseP,
+          vadd(baseP, [sideR * 0.02, -0.10, 0.015 + 0.02 * Math.sin(t * 2.2 + rbi)]),
+          vadd(baseP, [sideR * 0.035, -0.21, 0.02 + 0.035 * Math.sin(t * 2.5 + 1 + rbi)]),
+          vadd(baseP, [sideR * 0.025, -0.31, 0.01 + 0.04 * Math.sin(t * 2.8 + 2 + rbi)])
+        ];
+        emitStrip(null, pts, [0.020, 0.024, 0.018, 0.006], [168, 120, 225], [120, 140, 235], 205, 0.1, [0, 0, 0.6], 0);
+      }
+    })();
+    emitArm(1, kp.shoulderR, kp.armR.elbow, kp.armR.hand, 1);
+
+    // ===== head (all in head transform H) =====
+    // hair cap (skip face window so face is visible)
+    emitEllipsoid(H, [0, 1.308, -0.014], [0.140, 0.147, 0.131], 16, 10, hairT, hairB, 255, 0.16, function(nx, ny, nz) {
+      // open face window: front, below hairline, inside side width
+      if (nz > 0.05 && ny < 0.52 && Math.abs(nx) < 0.74) return true;
+      return false;
+    });
+    // head skin
+    emitEllipsoid(H, [0, 1.302, 0], [0.124, 0.128, 0.116], 16, 11, skinT, skinB, 255, 0.05);
+    // elf ears
+    function emitEar(side) {
+      var bx = side * 0.118, by = 1.305, bz = 0.0;
+      var tip = [side * 0.178, 1.345, -0.015];
+      var top = [side * 0.128, 1.336, 0.010];
+      var bot = [side * 0.124, 1.284, 0.010];
+      var pB = xfP(H, [bx, by, bz]), pT = xfP(H, tip), pU = xfP(H, top), pD = xfP(H, bot);
+      triFlat(pB, pU, pT, skinT, skinT, skinT, 255, 0.04);
+      triFlat(pB, pT, pD, skinT, skinT, skinB, 255, 0.04);
+      // inner ear pink
+      var ip = xfP(H, [bx + side * 0.005, by, bz + 0.006]);
+      var it = xfP(H, [side * 0.160, 1.338, 0.0]);
+      var iu = xfP(H, [side * 0.130, 1.326, 0.014]);
+      var id = xfP(H, [side * 0.127, 1.294, 0.014]);
+      triFlat(ip, iu, it, [245, 190, 195], [245, 190, 195], [245, 190, 195], 255, 0.02);
+      triFlat(ip, it, id, [245, 190, 195], [240, 175, 185], [240, 175, 185], 255, 0.02);
+      // earring
+      var ep = xfP(H, [side * 0.128, 1.255, 0.015]);
+      emitStar4(ep, [0, 0, 1], 0.017, 0.006, silver, gem, 255, 0.5);
+    }
+    emitEar(1); emitEar(-1);
+
+    // face features on head surface (head-local coords)
+    var hr = [0.124, 0.128, 0.116];
+    function headSurf(x, y) {
+      var ny = (y - 1.302) / hr[1], nx = x / hr[0];
+      var q = 1 - nx * nx - ny * ny; var nz = q > 0.02 ? Math.sqrt(q) : 0.02;
+      return { p: [x, y, nz * hr[2]], n: vnorm([x / (hr[0]*hr[0]), (y - 1.302) / (hr[1]*hr[1]), (nz * hr[2]) / (hr[2]*hr[2])]) };
+    }
+    function facePoint(s, nudge) {
+      var p = xfP(H, s.p), n = vnorm(xfD(H, s.n));
+      return { p: vadd(p, vmul(n, nudge || 0.002)), n: n };
+    }
+    function drawEye(side) {
+      var ex = side * 0.056, ey = 1.300;
+      var s = headSurf(ex, ey);
+      var fp = facePoint(s, 0.0008);
+      var p = fp.p, n = fp.n;
+      var u = vnorm(xfD(H, [1, 0, 0])); var v = vnorm(xfD(H, [0, 1, 0]));
+      u = vnorm(vsub(u, vmul(n, vdot(u, n))));
+      v = vnorm(vsub(v, vmul(n, vdot(v, n))));
+      function pt(du, dv, dn) { return vadd(vadd(p, vadd(vmul(u, du), vmul(v, dv))), vmul(n, dn || 0)); }
+      if (eyeOpen > 0.18) {
+        var eo = eyeOpen;
+        // sclera
+        emitDisc(pt(0, 0, 0.0), n, 0.040, 0.050 * eo, 18, [253, 251, 255], [240, 242, 254], 255, 0.1);
+        // iris layers with increasing depth offsets to avoid z-fighting
+        emitDisc(pt(0, 0.000, 0.0012), n, 0.029, 0.040 * eo, 16, [70, 120, 230], [136, 200, 252], 255, 0.15);
+        emitDisc(pt(0, 0.006, 0.0022), n, 0.022, 0.025 * eo, 14, [120, 188, 250], [196, 236, 255], 255, 0.15);
+        emitDisc(pt(0, -0.012, 0.0030), n, 0.015, 0.011 * eo, 12, [180, 230, 255], [230, 248, 255], 255, 0.15);
+        emitDisc(pt(0, 0.004, 0.0038), n, 0.0105, 0.018 * eo, 12, [28, 36, 86], [52, 68, 128], 255, 0.05);
+        // highlights
+        emitDisc(pt(-0.011 * side, 0.016 * eo, 0.0046), n, 0.009, 0.0105 * Math.min(1, eo + 0.2), 9, [255, 255, 255], [245, 250, 255], 255, 0.05);
+        emitDisc(pt(0.011 * side, -0.016 * eo, 0.0050), n, 0.0055, 0.0065 * eo, 8, [255, 253, 244], [235, 244, 255], 255, 0.05);
+        // upper lash line
+        for (var k = -1; k <= 1; k++) {
+          emitDisc(pt(k * 0.017, 0.047 * eo + 0.001, 0.0054), n, 0.016, 0.0056, 9, lash, lash, 255, 0.0, 0, 0, side * k * 0.30);
+        }
+        emitDisc(pt(side * -0.039, 0.040 * eo, 0.0054), n, 0.009, 0.0042, 8, lash, lash, 255, 0.0, 0, 0, side * 0.65);
+        // tiny lower lash hint
+        
+      } else {
+        for (var k2 = -1; k2 <= 1; k2++) {
+          emitDisc(pt(k2 * 0.018, -0.004 - Math.abs(k2) * 0.006, 0.002), n, 0.015, 0.0056, 9, lash, lash, 255, 0.0, 0, 0, side * k2 * 0.4);
+        }
+        emitDisc(pt(side * -0.045, -0.012, 0.002), n, 0.009, 0.0045, 8, lash, lash, 255, 0.0, 0, 0, side * 0.65);
+      }
+    }
+    drawEye(1); drawEye(-1);
+    // blush cheeks (soft alpha)
+    (function blush() {
+      var sb = headSurf(0.086, 1.268); var fb = facePoint(sb, 0.002);
+      emitDisc(fb.p, fb.n, 0.033, 0.017, 14, [255, 156, 172], [255, 170, 186], 150, 0.0);
+      var sb2 = headSurf(-0.086, 1.268); var fb2 = facePoint(sb2, 0.002);
+      emitDisc(fb2.p, fb2.n, 0.033, 0.017, 14, [255, 156, 172], [255, 170, 186], 150, 0.0);
+    })();
+    // nose & mouth
+    (function mouthNose() {
+      var sn = headSurf(0, 1.264); var fn = facePoint(sn, 0.002);
+      emitDisc(fn.p, fn.n, 0.004, 0.0025, 6, [236, 196, 188], [236, 196, 188], 140, 0.0);
+      var sm = headSurf(0, 1.236); var fm = facePoint(sm, 0.0025);
+      // small smile: 3 pink discs
+      emitDisc(fm.p, fm.n, 0.010, 0.0038, 10, [226, 126, 150], [240, 150, 172], 245, 0.05);
+      // lip corner ticks
+      var sl = headSurf(-0.013, 1.240); var fl = facePoint(sl, 0.0025);
+      emitDisc(fl.p, fl.n, 0.006, 0.0026, 6, [226, 126, 150], [226, 126, 150], 230, 0.0, 0, 0, -0.4);
+      var sr = headSurf(0.013, 1.240); var fr = facePoint(sr, 0.0025);
+      emitDisc(fr.p, fr.n, 0.006, 0.0026, 6, [226, 126, 150], [226, 126, 150], 230, 0.0, 0, 0, 0.4);
+    })();
+
+    // bangs strips (arc across forehead, 5 tapered locks)
+    (function bangs() {
+      var locks = [
+        { x0: -0.100, x1: -0.112, y1: 1.356, w0: 0.032, w1: 0.010, tint: 0 },
+        { x0: -0.060, x1: -0.068, y1: 1.366, w0: 0.036, w1: 0.011, tint: 1 },
+        { x0: -0.020, x1: -0.018, y1: 1.360, w0: 0.038, w1: 0.011, tint: 0 },
+        { x0: 0.020, x1: 0.026, y1: 1.368, w0: 0.036, w1: 0.011, tint: 1 },
+        { x0: 0.060, x1: 0.074, y1: 1.360, w0: 0.034, w1: 0.010, tint: 0 },
+        { x0: 0.098, x1: 0.114, y1: 1.352, w0: 0.026, w1: 0.008, tint: 1 }
+      ];
+      for (var li = 0; li < locks.length; li++) {
+        var L = locks[li];
+        var pts = [], ws = [];
+        for (var k = 0; k <= 4; k++) {
+          var t2 = k / 4;
+          var xx = lerp(L.x0, L.x1, t2);
+          var yy = lerp(1.448, L.y1, Math.pow(t2, 0.85));
+          var q = 1 - Math.pow(xx / 0.142, 2) - Math.pow((yy - 1.308) / 0.150, 2);
+          var zz = (q > 0.02 ? Math.sqrt(q) : 0.02) * 0.132 + 0.007;
+          pts.push([xx, yy, zz]);
+          ws.push(lerp(L.w0, L.w1, t2));
+        }
+        var topC = L.tint === 0 ? [222, 232, 250] : [208, 220, 244];
+        var botC = L.tint === 0 ? [152, 176, 234] : [140, 164, 228];
+        emitStrip(H, pts, ws, topC, botC, 255, 0.22, [0, 0, 1], 0);
+      }
+    })();
+    // side locks (front of ears, long to chest)
+    emitTube(H, [0.110, 1.36, 0.040], 0.024, [0.128, 1.17, 0.050], 0.020, 6, hairT, hairB, 255, 0.15, true);
+    emitTube(H, [0.128, 1.17, 0.050], 0.020, [0.138, 0.97, 0.035], 0.009, 6, hairB, hairD, 255, 0.15, true);
+    emitTube(H, [-0.110, 1.36, 0.040], 0.024, [-0.128, 1.17, 0.050], 0.020, 6, hairT, hairB, 255, 0.15, true);
+    emitTube(H, [-0.128, 1.17, 0.050], 0.020, [-0.138, 0.97, 0.035], 0.009, 6, hairB, hairD, 255, 0.15, true);
+    // star hair ornament (left temple, viewer left)
+    var so = xfP(H, [-0.108, 1.392, 0.075]);
+    var snrm = vnorm(xfD(H, [-0.35, 0.25, 1.0]));
+    emitStar4(so, snrm, 0.046, 0.014, [235, 240, 255], [150, 190, 255], 255, 0.6);
+    emitDisc(vadd(so, vmul(snrm, 0.003)), snrm, 0.013, 0.013, 8, [110, 180, 255], [215, 235, 255], 255, 0.5);
+
+    // sparkle stars on outer skirt (world-decals)
+    (function skirtStars() {
+      var defs = [[-0.42, 0.45], [0.30, 0.38], [0.62, 0.62], [-0.70, 0.68], [-0.05, 0.72], [0.95, 0.55]];
+      for (var si = 0; si < defs.length; si++) {
+        var th = defs[si][0], tj = defs[si][1];
+        var cosT = Math.cos(th), cfront = 0.5 + 0.5 * cosT;
+        var hemY = 0.33 + 0.085 * cosT + 0.012 * Math.sin(3 * th + 0.5);
+        var rHem = 0.215 + 0.055 * (1 - cfront);
+        var fold = 1 + 0.055 * Math.sin(6 * th + t * 2.2) * tj;
+        var rr = lerp(0.086, rHem, Math.pow(tj, 0.85)) * fold;
+        var yy = lerp(0.82, hemY, Math.pow(tj, 1.15));
+        var p = xfP(BODY, [Math.sin(th) * rr * 1.012, yy, Math.cos(th) * rr * 1.012 - 0.005]);
+        var n = vnorm(xfD(BODY, [Math.sin(th), 0.28, Math.cos(th)]));
+        var sz = 0.030 + 0.014 * ((si * 37) % 10) / 10;
+        emitStar4(p, n, sz, sz * 0.34, [245, 244, 255], [190, 210, 255], 255, 0.2);
+      }
+    })();
+
+    // shadow under feet (soft ellipse on floor, alpha)
+    emitDisc([0, 0.0, -0.02], [0, 1, 0], 0.20, 0.075, 16, [20, 26, 60], [20, 26, 60], 90, 0.0);
   }
 
   function drawN2Fairy(ox, oy) {
-    var dtDraw = n2LastTime < 0 ? 0.016 : Math.max(0.001, time - n2LastTime);
-    var yawSpeed = Math.min(40, Math.abs(angleDiff(yaw, n2LastYaw)) / dtDraw);
-    n2LastYaw = yaw; n2LastTime = time;
-    var wantMix = clamp((yawSpeed - 0.7) / 3.0, 0, 1);
-    n2TurnMix += (wantMix - n2TurnMix) * Math.min(1, dtDraw * 12);
-    var bt = ((time + 1.4) % 3.9);
-    var bt2 = ((time + 4.7) % 9.1);
-    blinkAmount = (bt < 0.11 || bt2 < 0.09) ? 1 : 0;
-    if (stateName === 'sleep' || stateName === 'rest') blinkAmount = 1;
-
-    var dsc = scale ? scale : 1.4375;
-    var size = 122 * scale;
-    var sy = 1 + 0.018 * Math.sin(time * 2.1) * (1 - 0.55 * P.sleepy);
-    var sx = 1 - (sy - 1) * 0.45;
-    if (stateName === 'cast') { var pulse = 0.03 * P.raiseWand * Math.sin(time * 7.0); sx += pulse; sy += pulse; }
-    else if (stateName === 'wake') { var st = 0.035 * P.stretch; sx += st * 0.45; sy += st; }
-    else if (stateName === 'sleep' || stateName === 'rest') { sy *= 0.96 - 0.02 * (1 - P.sleepy); sx *= 0.99; }
-    else if (stateName === 'grabbed') { sy *= 0.985; sx *= 1.01; }
-    var extraRot = 0;
-    if (stateName === 'cast') extraRot = Math.sin(time * 4.5) * 0.035 * P.raiseWand;
-    else if (stateName === 'twinkle') extraRot = Math.sin(time * 8.5) * 0.06;
-    else if (stateName === 'grabbed') extraRot = Math.sin(grabWobble) * 0.06;
-    else if (stateName === 'tossed') extraRot = Math.sin(stateT * 6.2) * 0.22;
-    else if (stateName === 'sleep' || stateName === 'rest') extraRot = 0.12 + 0.02 * Math.sin(time * 1.2);
-    else if (stateName === 'dizzy') extraRot = Math.sin(time * 8.5) * 0.16;
-    var rot = roll + extraRot;
-
-    var cx = baseX, cy = baseY - 4 * scale;
-    var sxD = size * sx, syD = size * sy;
-    var yn = ((yaw % TAU) + TAU) % TAU;
-    var k = 6;
-    for (var i = 0; i < 7; i++) if (yn >= N2_ANG[i]) k = i;
-    var a0 = N2_ANG[k], nk = (k + 1) % 7;
-    var a1 = N2_ANG[nk] + (nk === 0 ? TAU : 0);
-    var t = clamp((yn - a0) / Math.max(0.0001, a1 - a0), 0, 1);
-    var drawIdx = N2_ORDER[k];
-    if (n2TurnMix > 0.35) {
-      var fa = N2_ORDER[k], fb = N2_ORDER[nk];
-      drawN2RigFrame(fa, cx, cy, sxD, syD, 1.0, rot, buildRigPose(fa), ox, oy);
-      var wB = smooth(t) * Math.min(1, n2TurnMix);
-      if (wB > 0.01) drawN2RigFrame(fb, cx, cy, sxD, syD, wB, rot, buildRigPose(fb), ox, oy);
-    } else {
-      var da = Math.abs(angleDiff(yn, a0));
-      var an = a1 >= TAU ? a1 - TAU : a1;
-      var db = Math.abs(angleDiff(yn, an));
-      drawIdx = da <= db ? N2_ORDER[k] : N2_ORDER[nk];
-      drawN2RigFrame(drawIdx, cx, cy, sxD, syD, 1.0, rot, buildRigPose(drawIdx), ox, oy);
-    }
-    // magic glow near wand while casting / twinkling (use transformed tip of staff layer)
+    var dtDraw = v6LastTime < 0 ? 0.016 : Math.max(0.001, time - v6LastTime);
+    v6LastYaw = yaw; v6LastTime = time;
+    var kp = computeFairyKeyPoints();
+    buildFairyScene(ox, oy, kp);
+    emitGeometry();
+    // magic glow near wand while casting / twinkling (2D overlay at projected staff tip)
     if (stateName === 'cast' || stateName === 'twinkle') {
-      var poseG = buildRigPose(drawIdx);
-      var rg = N2_RIG[drawIdx];
-      var hw = sxD * 0.5, hh = syD * 0.5;
-      var rp = rot2(rg.staff.p[0] * hw, rg.staff.p[1] * hh, poseG.staff);
-      var tvx = (rg.staff.tip[0] - rg.staff.p[0]) * hw, tvy = (rg.staff.tip[1] - rg.staff.p[1]) * hh;
-      var rt = rot2(tvx, tvy, poseG.staff + rot);
-      var wx = cx + rp[0] + rt[0], wy = cy + rp[1] + rt[1];
+      var unit = V6_UNIT * scale;
+      var cx = baseX, cy = baseY;
+      var pitch = 0.12, rollNow = roll + (stateName === 'cast' ? Math.sin(time * 4.5) * 0.035 * P.raiseWand : Math.sin(time * 8.5) * 0.06);
+      var R = m3mul(m3rz(rollNow), m3mul(m3rx(pitch), m3ry(yaw)));
+      var q = m3v(R, kp.staffTip);
+      var wx = cx + q[0] * unit, wy = cy - (q[1] - V6_MIDY) * unit;
       var pulse2 = 0.5 + 0.5 * Math.sin(time * 8);
-      glow(wx, wy, (11 + 5 * pulse2 + 8 * P.raiseWand) * scale, '#FFF1BE', 0.35 + 0.3 * pulse2);
+      glow(wx, wy, (12 + 5 * pulse2 + 8 * P.raiseWand) * scale, '#FFF1BE', 0.35 + 0.3 * pulse2);
     }
   }
 
