@@ -168,6 +168,18 @@
         put(17); put(idx); put(cx); put(cy); put(w); put(h); put(alpha); put(rot);
         put(flap); put(sweep); put(wingOpen); put(sway); put(swayPhase); put(skirt); put(skirtPhase); put(bend);
       },
+      warpParts: function (idx, cx, cy, w, h, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend, parts) {
+        if (!parts || !parts.length) {
+          put(17); put(idx); put(cx); put(cy); put(w); put(h); put(alpha); put(rot);
+          put(flap); put(sweep); put(wingOpen); put(sway); put(swayPhase); put(skirt); put(skirtPhase); put(bend);
+          return;
+        }
+        put(18); put(idx); put(cx); put(cy); put(w); put(h); put(alpha); put(rot);
+        put(flap); put(sweep); put(wingOpen); put(sway); put(swayPhase); put(skirt); put(skirtPhase); put(bend);
+        var np = Math.min(4, Math.floor(parts.length / 9));
+        put(np);
+        for (var i = 0; i < np * 9; i++) put(parts[i]);
+      },
       reset: function () { n = 0; stack.length = 0; state = baseState(); ctm = identity(); curX = curY = subX = subY = 0; hasCur = hasSub = false; }
     };
   }
@@ -743,8 +755,67 @@
   }
   function updateChains(dtc, s1) { /* N2 sprite rig uses in-shader mesh warp instead of verlet chains */ }
 
-  function drawN2One(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend) {
-    sink.warp(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend);
+  function drawN2One(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend, limbs) {
+    sink.warpParts(idx, cx, cy, dw, dh, alpha, rot, flap, sweep, wingOpen, sway, swayPhase, skirt, skirtPhase, bend, limbs);
+  }
+  // v4 limb rig: soft puppet-warp parts layered on the N2 artwork (staff arm swings around the shoulder,
+  // free arm counter-swings on front views, legs dangle around the hip). Each part = 9 floats:
+  // [cu,cv, ru,rv, pu,pv, ang, du,dv] in normalized sprite space (u right, v down; -1..1).
+  function buildLimbs(idx) {
+    var side = (idx === 0 || idx === 2 || idx === 6) ? 1 : -1;
+    var lift = 0.018 + 0.010 * Math.sin(time * 1.8);
+    var swing = 0.022 * Math.sin(time * 1.5 + 0.6);
+    var kick = 0.028 * Math.sin(time * 1.4);
+    var freeAmt = (idx === 1 || idx === 2) ? 1 : 0;
+    if (stateName === 'fly') {
+      lift += 0.022 + 0.014 * Math.sin(time * 3.1);
+      swing += 0.055 * Math.sin(time * 2.6) + 0.018;
+      kick += 0.060 * Math.sin(time * 2.4 + 1.1);
+    } else if (stateName === 'cast') {
+      var c = P.raiseWand;
+      lift += c * (0.21 + 0.045 * Math.sin(time * 4.5));
+      swing += 0.075 * c + 0.02 * Math.sin(time * 3.2);
+      kick += 0.035 * Math.sin(time * 2.3) + 0.02 * c;
+    } else if (stateName === 'twinkle') {
+      lift += 0.14 + 0.06 * Math.sin(time * 8.5);
+      swing += 0.10 + 0.05 * Math.sin(time * 7.3);
+      kick += 0.05 * Math.sin(time * 6.2);
+    } else if (stateName === 'twirl') {
+      lift += 0.11 + 0.12 * Math.sin(time * 7.0);
+      swing += 0.10 * Math.sin(time * 7.0 + 1.2);
+      kick += 0.09 * Math.sin(time * 6.0);
+    } else if (stateName === 'grabbed') {
+      lift += 0.06 + 0.10 * Math.sin(grabWobble);
+      swing += 0.17 * Math.sin(time * 10.5 + grabWobble);
+      kick += 0.15 + 0.14 * Math.sin(time * 11.0 + grabWobble * 2.0);
+    } else if (stateName === 'tossed') {
+      lift += 0.09 + 0.12 * Math.sin(stateT * 7.5);
+      swing += 0.14 * Math.sin(stateT * 8.0 + 0.5);
+      kick += 0.14 * Math.sin(stateT * 8.5);
+    } else if (stateName === 'dizzy') {
+      lift += 0.04 + 0.10 * Math.sin(time * 8.5);
+      swing += 0.11 * Math.sin(time * 8.5 + 1.0);
+      kick += 0.09 * Math.sin(time * 7.0);
+    } else if (stateName === 'sleep' || stateName === 'rest') {
+      lift += -0.040 + 0.010 * Math.sin(time * 1.2);
+      swing += 0.010 * Math.sin(time * 1.0);
+      kick += 0.015 * Math.sin(time * 0.9);
+    } else if (stateName === 'wake') {
+      lift += 0.09 * P.stretch + 0.015 * Math.sin(time * 5.0);
+      swing += 0.08 * P.stretch;
+      kick += 0.045 * P.stretch;
+    }
+    var parts = [
+      // staff arm: ROI centred on arm+staff column; pivot at shoulder; lifts inward/up (cast raises wand)
+      side * 0.44, -0.02, 0.50, 0.80, side * 0.10, -0.40, -side * lift, side * 0.012 * lift, -0.03 * lift
+    ];
+    if (freeAmt > 0) {
+      // free arm (front 3/4 views): counter-swing from the opposite shoulder
+      parts.push(-side * 0.40, -0.20, 0.28, 0.40, -side * 0.16, -0.40, side * (swing * 1.15), 0.0, 0.0);
+    }
+    // legs: gentle dangle / kick around the hip pivot
+    parts.push(-side * 0.12, 0.62, 0.34, 0.40, -side * 0.10, 0.20, side * kick, 0.0, 0.0);
+    return parts;
   }
   function drawN2Blink(idx, cx, cy, dw, dh, rot) {
     // closed eyelids overlay for the two front-ish frames (f1/f2) — frame-normalized eye positions measured from atlas
@@ -821,21 +892,22 @@
     var t = clamp((yn - a0) / Math.max(0.0001, a1 - a0), 0, 1);
     if (n2TurnMix > 0.35) {
       // seamless sector crossfade while turning/spinning (opaque base + fade-in next view)
-      drawN2One(N2_FRAMES[k].i, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend);
+      drawN2One(N2_FRAMES[k].i, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend, buildLimbs(N2_FRAMES[k].i));
       var wB = smooth(t) * Math.min(1, n2TurnMix);
-      if (wB > 0.01) drawN2One(N2_FRAMES[nk].i, cx - ox, cy - oy, sxD, syD, wB, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend);
+      if (wB > 0.01) drawN2One(N2_FRAMES[nk].i, cx - ox, cy - oy, sxD, syD, wB, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend, buildLimbs(N2_FRAMES[nk].i));
     } else {
       var da = Math.abs(angleDiff(yn, a0));
       var an = a1 >= TAU ? a1 - TAU : a1;
       var db = Math.abs(angleDiff(yn, an));
       var idx = da <= db ? N2_FRAMES[k].i : N2_FRAMES[nk].i;
-      drawN2One(idx, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend);
+      drawN2One(idx, cx - ox, cy - oy, sxD, syD, 1.0, rot, flap, sweepOff, wingOpen, sway, swayPhase, skirtAmp, skirtPhase, bend, buildLimbs(idx));
       if (idx === 1 || idx === 2) drawN2Blink(idx, cx - ox, cy - oy, sxD, syD, rot);
     }
     // magic glow near wand while casting / twinkling
     if (stateName === 'cast' || stateName === 'twinkle') {
       var dir = Math.sin(yaw) >= 0 ? 1 : -1;
-      var wx = cx + dir * 25 * scale, wy = cy - 21 * scale;
+      var raise = (stateName === 'cast') ? P.raiseWand : 0.5;
+      var wx = cx + dir * (25 + 4 * raise) * scale, wy = cy - (21 + 11 * raise) * scale;
       var pulse2 = 0.5 + 0.5 * Math.sin(time * 8);
       glow(wx, wy, (11 + 5 * pulse2 + 8 * P.raiseWand) * scale, '#FFF1BE', 0.35 + 0.3 * pulse2);
     }

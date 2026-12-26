@@ -1,8 +1,8 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "3.0.0",
-  "summary": "银蓝星夜精灵少女 · N2 原画 2.5D 动态骨架（飞行/施法/拖拽/小睡）",
+  "version": "4.0.0",
+  "summary": "N2 原画 + 肢体分件形变（抬臂施法/摆腿/拖尾）· 11 态（飞行/施法/拖拽/小睡）",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "wand",
