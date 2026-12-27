@@ -1,0 +1,15 @@
+{
+  "id": "sticker-calico",
+  "name": "三花 Calico",
+  "version": "1.0.0",
+  "summary": "Cat Cursor 贴纸风 · 三花猫 · 追光标飞奔、点击挥爪、双击连拍、静止打盹（brocketdesign/cat-cursor 美术）",
+  "engine": "js-sprite",
+  "main": "companion.js",
+  "hint": "ring",
+  "atlas": "atlas.png",
+  "cols": 12,
+  "rows": 13,
+  "preview": "preview.png",
+  "license": "NOASSERTION",
+  "credits": "Sprite frames rendered offline from brocketdesign/cat-cursor (Windows C# edition)"
+}

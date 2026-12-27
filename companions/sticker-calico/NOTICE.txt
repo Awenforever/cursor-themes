@@ -1,0 +1,4 @@
+This companion package packs sprite frames rendered offline from
+brocketdesign/cat-cursor (https://github.com/brocketdesign/cat-cursor), Windows C# edition.
+The upstream repository has no license file; frames are included at the project owner's request
+pending contact with the author. All character designs belong to their original author.

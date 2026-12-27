@@ -1,0 +1,15 @@
+{
+  "id": "dalveny",
+  "name": "达芙妮 Dalveny",
+  "version": "1.0.0",
+  "summary": "粉白毛绒兔玩偶 · 蹦跳跟随、挥手、委屈、开心跳、安静发呆（dalveny-pet 图集）",
+  "engine": "js-sprite",
+  "main": "companion.js",
+  "hint": "ring",
+  "atlas": "atlas.png",
+  "cols": 8,
+  "rows": 9,
+  "preview": "preview.png",
+  "license": "NOASSERTION",
+  "credits": "Sprite sheet from pepperannie/dalveny-pet"
+}

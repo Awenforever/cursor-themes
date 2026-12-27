@@ -1,0 +1,3 @@
+Dalveny plush bunny sprite sheet from pepperannie/dalveny-pet (https://github.com/pepperannie/dalveny-pet).
+The upstream repository has no license file; its README states that rights to the referenced character
+belong to the original rights holder. Included at the project owner's request pending author contact.
