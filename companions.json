@@ -170,6 +170,32 @@
       "engine": "js-fairy",
       "hint": "wand",
       "builtin": false
+    },
+    {
+      "id": "orbit",
+      "name": "小行星 Orbit",
+      "version": "1.0.0",
+      "summary": "漂浮的小行星 · 追着光标跑，点击跃动眨眼，停下来打盹（MIT · enorsona/cat-cursor）",
+      "size": 583459,
+      "sha256": "f59976619e36ee372f76340ea2674d61542d12726eee5c462d74a84e0dd736e3",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/orbit-companion-v1.0.0.zip",
+      "preview": "",
+      "engine": "js-sprite",
+      "hint": "ring",
+      "builtin": false
+    },
+    {
+      "id": "galleon",
+      "name": "土龙·加莱翁",
+      "version": "1.0.0",
+      "summary": "慢悠悠的土龙 · 八向踱步、挥手咧嘴，双击跳舞（MIT · enorsona/cat-cursor）",
+      "size": 795919,
+      "sha256": "d5655919696d75e11c52060b5901766cc4f74ce593260edfcd0c7a5adbfeca3b",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/galleon-companion-v1.0.0.zip",
+      "preview": "",
+      "engine": "js-sprite",
+      "hint": "ring",
+      "builtin": false
     }
   ]
 }

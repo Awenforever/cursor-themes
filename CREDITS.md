@@ -8,3 +8,7 @@
 ## 猫光标（cat-cursor）
 - 原型：网页交互猫 **Cat cursor**（https://cat-cursor-xi.vercel.app ，作者 @bitan_builds）。
 - 本主题 17 个姿态由该站点自带猫引擎（CatRig/CatClips）在本地离线渲染，矢量点缀与构建脚本为原创（MIT）。致敬复刻；公开发布前请确认原作者授权。
+
+## 小行星 Orbit（orbit）与 土龙·加莱翁（galleon）
+- 角色美术与动画帧：示例皮肤 `examples/orbit`、`examples/galleon` 来自 [enorsona/cat-cursor](https://github.com/enorsona/cat-cursor)（MIT License，Copyright (c) 2026 aria）。
+- 本库仅做图集重排（补充水平镜像行）、生成预览图与编写独立的 sprite 跟随/互动引擎（`tools/sprite_companion.js.tpl`、`tools/build_sprite_companions.py`，MIT）；每个替身包内附上游 `LICENSE-MIT.txt`。
