@@ -40,11 +40,17 @@
     var ctm = identity();
     var stack = [];
     var curX = 0, curY = 0, hasCur = false, subX = 0, subY = 0, hasSub = false;
+    var bbMinX = 0, bbMinY = 0, bbMaxX = 0, bbMaxY = 0, bbHas = false;
+    function touch(x, y) {
+      if (!isFinite(x) || !isFinite(y)) return;
+      if (!bbHas) { bbMinX = bbMaxX = x; bbMinY = bbMaxY = y; bbHas = true; }
+      else { if (x < bbMinX) bbMinX = x; if (x > bbMaxX) bbMaxX = x; if (y < bbMinY) bbMinY = y; if (y > bbMaxY) bbMaxY = y; }
+    }
     function put(v) { if (n < buf.length) buf[n++] = v; }
     function putAll(arr) { for (var i = 0; i < arr.length; i++) put(arr[i]); }
     function emitMove(px, py) {
       var dx = ctm.a * px + ctm.c * py + ctm.e, dy = ctm.b * px + ctm.d * py + ctm.f;
-      put(1); put(dx); put(dy);
+      put(1); put(dx); put(dy); touch(dx, dy);
       curX = dx; curY = dy; hasCur = true; subX = dx; subY = dy; hasSub = true;
     }
     function arcDelta(a0, a1, ccw) {
@@ -123,17 +129,17 @@
       beginPath: function () { put(6); hasCur = false; hasSub = false; },
       closePath: function () { if (hasSub) { put(5); curX = subX; curY = subY; hasCur = true; } },
       moveTo: function (px, py) { emitMove(px, py); },
-      lineTo: function (px, py) { var dx = ctm.a * px + ctm.c * py + ctm.e, dy = ctm.b * px + ctm.d * py + ctm.f; put(2); put(dx); put(dy); curX = dx; curY = dy; hasCur = true; },
+      lineTo: function (px, py) { var dx = ctm.a * px + ctm.c * py + ctm.e, dy = ctm.b * px + ctm.d * py + ctm.f; put(2); put(dx); put(dy); touch(dx, dy); curX = dx; curY = dy; hasCur = true; },
       quadraticCurveTo: function (qx, qy, px, py) {
         var c1x = ctm.a * qx + ctm.c * qy + ctm.e, c1y = ctm.b * qx + ctm.d * qy + ctm.f;
         var dx = ctm.a * px + ctm.c * py + ctm.e, dy = ctm.b * px + ctm.d * py + ctm.f;
-        put(3); put(c1x); put(c1y); put(dx); put(dy); curX = dx; curY = dy; hasCur = true;
+        put(3); put(c1x); put(c1y); put(dx); put(dy); touch(c1x, c1y); touch(dx, dy); curX = dx; curY = dy; hasCur = true;
       },
       bezierCurveTo: function (c1x, c1y, c2x, c2y, px, py) {
         var p1x = ctm.a * c1x + ctm.c * c1y + ctm.e, p1y = ctm.b * c1x + ctm.d * c1y + ctm.f;
         var p2x = ctm.a * c2x + ctm.c * c2y + ctm.e, p2y = ctm.b * c2x + ctm.d * c2y + ctm.f;
         var dx = ctm.a * px + ctm.c * py + ctm.e, dy = ctm.b * px + ctm.d * py + ctm.f;
-        put(4); put(p1x); put(p1y); put(p2x); put(p2y); put(dx); put(dy); curX = dx; curY = dy; hasCur = true;
+        put(4); put(p1x); put(p1y); put(p2x); put(p2y); put(dx); put(dy); touch(p1x, p1y); touch(p2x, p2y); touch(dx, dy); curX = dx; curY = dy; hasCur = true;
       },
       arc: function (ax, ay, r, a0, a1, ccw) {
         var res = arcToCubics(ax, ay, r, a0, a1, !!ccw);
@@ -190,7 +196,8 @@
         put(20); put(nt); put(flags || 3);
         for (var i = 0; i < nt * 21; i++) put(tris[i]);
       },
-      reset: function () { n = 0; stack.length = 0; state = baseState(); ctm = identity(); curX = curY = subX = subY = 0; hasCur = hasSub = false; }
+      bbox: function () { return bbHas ? [bbMinX, bbMinY, bbMaxX, bbMaxY] : null; },
+      reset: function () { n = 0; stack.length = 0; state = baseState(); ctm = identity(); curX = curY = subX = subY = 0; hasCur = hasSub = false; bbHas = false; }
     };
   }
   var sink = makeSink(new Float32Array(1 << 19));
@@ -1811,7 +1818,21 @@
     var oy = previewMode ? 0 : Math.round(y - H * 0.55);
     renderFrame(ox, oy);
     var n = sink.count();
-    return stateName + '|' + Math.round(x) + '|' + Math.round(y) + '|' + Math.round(scale * 1000) / 1000 + '|0|0|' + ox + '|' + oy + '|' + W + '|' + H + '|' + n + '|none,0,0,0,0,0,0';
+    var winOx = ox, winOy = oy;
+    if (!previewMode) {
+      // keep the whole drawn fairy on screen at edges: shift the overlay window inward when its paths spill out
+      var bb = sink.bbox();
+      if (bb) {
+        var pad = 4, dx = 0, dy = 0;
+        if (ox + bb[0] < pad) dx = pad - (ox + bb[0]);
+        else if (ox + bb[2] > WW - pad) dx = (WW - pad) - (ox + bb[2]);
+        if (oy + bb[1] < pad) dy = pad - (oy + bb[1]);
+        else if (oy + bb[3] > WH - pad) dy = (WH - pad) - (oy + bb[3]);
+        winOx = ox + Math.round(dx); winOy = oy + Math.round(dy);
+      }
+    }
+    // 14-field header parity with builtin cat (nh flag empty, busy=0: fairy has no toys)
+    return stateName + '|' + Math.round(x) + '|' + Math.round(y) + '|' + Math.round(scale * 1000) / 1000 + '|0|0|' + winOx + '|' + winOy + '|' + W + '|' + H + '|' + n + '|none,0,0,0,0,0,0||0';
   }
 
   function init(opt) {
@@ -1850,8 +1871,8 @@
   function move(px, py, t) {
     if (hasPtr) {
       var d = Math.hypot(px - pointerX, py - pointerY);
-      if ((stateName === 'sleep' || stateName === 'rest') && d > 2.2 * (scale / 1.4375)) startWake();
-      if (d > 1.0) lastActivity = 0;
+      if ((stateName === 'sleep' || stateName === 'rest') && d >= 0.5) startWake();
+      if (d >= 0.5) lastActivity = 0;
     }
     pointerX = px; pointerY = py; hasPtr = true;
   }

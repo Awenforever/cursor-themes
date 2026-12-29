@@ -5,6 +5,6 @@
   "summary": "猫同款矢量轮廓/填充重画：每帧姿势骨架+贝塞尔/渐变重画（无图集、无 3D 网格），11 态表情与弹簧链次级运动，细节做全、灵动不机械",
   "engine": "js-fairy",
   "main": "fairy.js",
-  "hint": "wand",
+  "hint": "ring",
   "preview": "preview.png"
 }
