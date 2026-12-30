@@ -1,0 +1,8 @@
+dist/
+test/_ops_out/
+test/__pycache__/
+test/_old_*.out
+test/_remote_sim/
+*.pyc
+
+test/_remote_sim/
