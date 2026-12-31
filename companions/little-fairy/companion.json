@@ -1,10 +1,13 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "7.0.0",
-  "summary": "猫同款矢量轮廓/填充重画：每帧姿势骨架+贝塞尔/渐变重画（无图集、无 3D 网格），11 态表情与弹簧链次级运动，细节做全、灵动不机械",
+  "version": "8.0.0",
+  "summary": "Gemini V8 四视图真 3D 重建：52 骨低模蒙皮（opcode 21 纹理网格，5,948 三角/7,293 顶点/1024² 烘焙贴图）+ 72 条 Kimodo 动作 30fps 关键帧实时 slerp；跟随光标偏转，左键/右键/滚轮切换 72 动作",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "ring",
+  "atlas": "fairy_tex.png",
+  "cols": 1,
+  "rows": 1,
   "preview": "preview.png"
 }
