@@ -1,8 +1,8 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "8.5.0",
-  "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/52 骨 opcode21 蒙皮 + 72 动作自动演绎/交叉淡出/角速度限幅；8.5.0：#04 curious_forward_lean 换为适度前倾动作（lean 0.73），坐/卧 remix 6 条，初筛 A/B/C 更新",
+  "version": "8.6.0",
+  "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/52 骨 opcode21 蒙皮 + 72 动作自动演绎/交叉淡出/角速度限幅；8.6.0 新提示词精修 8 条动作（#06 蜷坐 #14 侧卧 #24 抱膝 #26 张臂仰面 #30 单手挥手 #41 俯身轻抚 #48 仰躺 #69 单脚平衡），初筛 A56/B15/C1",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "ring",

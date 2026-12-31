@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "companions": [
     {
       "id": "cat-cursor",
@@ -161,11 +161,11 @@
     {
       "id": "little-fairy",
       "name": "小精灵",
-      "version": "8.5.0",
-      "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/52 骨蒙皮 + 72 动作自动演绎/交叉淡出/角速度限幅；8.5.0：#04 前倾动作修复（lean 0.73），坐/卧 remix 6 条，初筛 A48/B23/C1",
-      "size": 2606197,
-      "sha256": "31188e9dd53408b75313f668e79145d9505cecba45400fa9d19db2ae8308d541",
-      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/little-fairy-companion-v8.5.0.zip",
+      "version": "8.6.0",
+      "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/52 骨蒙皮 + 72 动作自动演绎/交叉淡出/角速度限幅；8.6.0 新提示词精修 8 条动作（#06 蜷坐 #14 侧卧 #24 抱膝 #26 张臂仰面 #30 单手挥手 #41 俯身轻抚 #48 仰躺 #69 单脚平衡），初筛 A56/B15/C1",
+      "size": 2609193,
+      "sha256": "4ce902f143bbdc7c9ce7e54b7c9fe2c57bd7e7ece38ed389ab832a012a289a7d",
+      "zip": "https://github.com/Awenforever/cursor-themes/releases/download/library/little-fairy-companion-v8.6.0.zip",
       "preview": "",
       "engine": "js-fairy",
       "hint": "ring",
