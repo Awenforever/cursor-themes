@@ -1,8 +1,8 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "8.4.0",
-  "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/52 骨 opcode21 蒙皮 + 72 动作自动演绎/交叉淡出；8.4.0 丝滑度升级：动作旋转角速度限幅（≤840°/s）消除 4 条动作的瞬跳（#16/#18/#27/#54），6 条坐/卧变体 + 初筛 A21/B49/C2",
+  "version": "8.5.0",
+  "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/52 骨 opcode21 蒙皮 + 72 动作自动演绎/交叉淡出/角速度限幅；8.5.0：#04 curious_forward_lean 换为适度前倾动作（lean 0.73），坐/卧 remix 6 条，初筛 A/B/C 更新",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "ring",
