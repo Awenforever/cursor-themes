@@ -1,8 +1,8 @@
 {
   "id": "little-fairy",
   "name": "小精灵",
-  "version": "8.2.0",
-  "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/9,686 顶点/52 骨 opcode21 纹理蒙皮 + 72 条 Kimodo 动作 30fps 实时 slerp；自动演绎（待机/随机动作轮播、0.40s 姿态交叉淡入淡出），左键/右键/滚轮手动切换",
+  "version": "8.3.0",
+  "summary": "Gemini V8 四视图真 3D 重建 · 9,999 三角/52 骨 opcode21 蒙皮 + 72 动作自动演绎/交叉淡出；8.3.0 动作质量升级：6 条坐/卧类动作替换为真实坐姿/卧姿动作（#06/#14/#24/#30/#48/#61）",
   "engine": "js-fairy",
   "main": "fairy.js",
   "hint": "ring",
